@@ -263,7 +263,7 @@ export const MatchManagement: React.FC = () => {
     const handleCreateMatch = async (values: any) => {
         setSubmitting(true);
         try {
-            const payload = {
+            const payload: Record<string, any> = {
                 opponentName: values.opponentName,
                 date: values.date.format('YYYY-MM-DD'),
                 time: values.time.format('HH:mm:ss'),
@@ -271,9 +271,11 @@ export const MatchManagement: React.FC = () => {
                 isHomeMatch: values.matchLocation === 'home',
                 isAwayMatch: values.matchLocation === 'away',
                 type: values.type,
-                halfDuration: values.halfDuration,
                 categoryId: values.categoryId
             };
+            if (values.halfDuration !== undefined && values.halfDuration !== null && values.halfDuration !== '') {
+                payload.halfDuration = Number(values.halfDuration);
+            }
 
             await apiClient.post('/matches', payload);
             message.success("Match schedule listed successfully!");
@@ -677,7 +679,7 @@ export const MatchManagement: React.FC = () => {
                 footer={null}
                 width={600}
             >
-                <Form form={form} layout="vertical" onFinish={handleCreateMatch} initialValues={{ type: 'FRIENDLY', halfDuration: 45, matchLocation: 'home' }}>
+                <Form form={form} layout="vertical" onFinish={handleCreateMatch} initialValues={{ type: 'FRIENDLY', matchLocation: 'home' }}>
                     <Row gutter={16}>
                         <Col span={24}>
                             <Form.Item name="opponentName" label="Opponent Club Name" rules={[{ required: true, message: 'Please input opponent name' }]}>
@@ -725,8 +727,8 @@ export const MatchManagement: React.FC = () => {
                             </Form.Item>
                         </Col>
                         <Col span={8}>
-                            <Form.Item name="halfDuration" label="Half Duration (Mins)" rules={[{ required: true }]}>
-                                <InputNumber min={1} max={90} style={{ width: '100%' }} />
+                            <Form.Item name="halfDuration" label="Half Duration (Mins)">
+                                <InputNumber min={1} max={90} placeholder="Optional (45)" style={{ width: '100%' }} />
                             </Form.Item>
                         </Col>
                     </Row>
