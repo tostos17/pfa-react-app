@@ -204,7 +204,7 @@ export const ParentsDirectory: React.FC<ParentsDirectoryProps> = ({ openCreateOn
           <p style={{ color: '#8c8c8c', margin: 0, fontSize: '13px' }}>Manage primary contact keys, communication hooks, and billing linkages.</p>
         </div>
         <Space wrap>
-          {isDirector && (
+          {(isDirector || isAdmin) && (
             <Button type="primary" size="large" icon={<KeyOutlined />} onClick={() => setKeyModalOpen(true)}>
               Generate Access Key
             </Button>

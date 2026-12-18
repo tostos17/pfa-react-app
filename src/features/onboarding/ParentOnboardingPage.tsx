@@ -117,7 +117,7 @@ export const ParentOnboardingPage: React.FC = () => {
         {currentStep === 0 && (
           <>
             <Alert
-              message="Enter the phone number you provided to the director and the access key they gave you."
+              message="Enter the phone number you provided to the director or admin and the access key they gave you."
               type="info"
               showIcon
               style={{ marginBottom: 24, background: 'rgba(24,144,255,0.1)', border: '1px solid rgba(24,144,255,0.3)', color: '#fff' }}
@@ -134,7 +134,7 @@ export const ParentOnboardingPage: React.FC = () => {
                 <Form.Item
                   name="accessKey"
                   label={<Text style={{ color: 'rgba(255,255,255,0.8)' }}>Access Key</Text>}
-                  rules={[{ required: true, message: 'Please enter the access key provided by the director.' }]}
+                  rules={[{ required: true, message: 'Please enter the access key provided by the director or admin.' }]}
                 >
                   <Input
                     placeholder="e.g. A3X9KZMQWT2R"
