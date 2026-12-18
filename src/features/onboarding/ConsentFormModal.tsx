@@ -103,7 +103,7 @@ export const ConsentFormModal: React.FC<ConsentFormModalProps> = ({ visible, par
           {/* Header */}
           <div className="consent-header">
             <h2>Parent / Guardian Registration Form</h2>
-            <p>Football Academy &nbsp;|&nbsp; Generated: {formatDate(data.generatedAt)}</p>
+            <p>Pioneers Football Academy &nbsp;|&nbsp; Generated: {formatDate(data.generatedAt)}</p>
           </div>
 
           {/* Data grid */}
@@ -118,15 +118,15 @@ export const ConsentFormModal: React.FC<ConsentFormModalProps> = ({ visible, par
 
           <Divider style={{ borderColor: '#000', margin: '20px 0' }} />
 
-          {/* Consent declaration */}
+          {/* Consent statement */}
           <div className="consent-declaration">
-            <h3>Consent Declaration</h3>
+            <h3>Consent Statement</h3>
             <blockquote>{data.consentStatement}</blockquote>
           </div>
 
           {/* Signature lines */}
           <div className="consent-signature">
-            <div className="sig-line">Signature: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
+            <div className="sig-line">Parent / Guardian's Signature: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
             <div className="sig-line">Date: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
           </div>
         </div>
