@@ -5,6 +5,7 @@ import type { UploadFile, UploadProps } from 'antd';
 import dayjs from 'dayjs';
 import { apiClient } from '../../config/axios';
 import { extractBackendError } from '../../config/errorExtractor';
+import { useCentre } from '../../context/CentreContext';
 
 const { Option } = Select;
 const { TextArea } = Input;
@@ -24,6 +25,7 @@ interface PlayerFormDrawerProps {
 }
 
 export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onClose, playerData, onSuccess }) => {
+  const { centres, selectedCentreId, isCrossCentre } = useCentre();
   const [form] = Form.useForm();
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [loadingParents, setLoadingParents] = useState<boolean>(false);
@@ -56,6 +58,7 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
       if (playerData) {
         form.setFieldsValue({
           ...playerData,
+          centreId: playerData.centreId || undefined,
           dateOfBirth: playerData.dateOfBirth ? dayjs(playerData.dateOfBirth) : null,
           healthy: playerData.healthy === false ? 'FALSE' : 'TRUE'
         });
@@ -66,6 +69,9 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
         }
       } else {
         form.resetFields();
+        if (selectedCentreId) {
+          form.setFieldsValue({ centreId: selectedCentreId });
+        }
         setFileList([]);
       }
     }
@@ -105,6 +111,11 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
           }));
         }
 
+        // 3. Transfer Centre if modified by Admin/Director
+        if (isCrossCentre && values.centreId && Number(values.centreId) !== Number(playerData.centreId)) {
+          requests.push(apiClient.put(`/players/${playerData.id}/centre`, { centreId: Number(values.centreId) }));
+        }
+
         // Wait for all mutations to resolve cleanly
         await Promise.all(requests);
         message.success('Athlete biometric updates applied successfully.');
@@ -126,6 +137,7 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
         formData.append('healthy', String(values.healthy === 'TRUE'));
         formData.append('healthConcernDescription', values.healthConcernDescription || '');
         if (values.parentId) formData.append('parentId', String(values.parentId));
+        if (values.centreId) formData.append('centreId', String(values.centreId));
         if (values.dominantFoot) formData.append('dominantFoot', values.dominantFoot);
         formData.append('heightCm', String(values.heightCm || 0.0));
         formData.append('weightKg', String(values.weightKg || 0.0));
@@ -308,6 +320,23 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
               <Input placeholder="Street address details..." />
             </Form.Item>
           </div>
+
+          {/* Training Centre selection (create mode for all, edit mode for Admin/Director) */}
+          {(!isEditMode || isCrossCentre) && (
+            <Form.Item
+              name="centreId"
+              label="Training Centre"
+              rules={[{ required: !isEditMode, message: 'Training centre is required.' }]}
+            >
+              <Select placeholder="Select training centre" disabled={!isCrossCentre && !isEditMode && Boolean(selectedCentreId)}>
+                {centres.map((c) => (
+                  <Option key={c.id} value={c.id}>
+                    {c.name} (₦{Number(c.defaultTuitionFee).toLocaleString()}/term)
+                  </Option>
+                ))}
+              </Select>
+            </Form.Item>
+          )}
 
           {/* Biometrics & Position parameters are active across both layouts */}
           <Row gutter={16}>

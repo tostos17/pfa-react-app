@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Drawer, Form, Input, Button, Radio, Select, Space, Row, Col, Alert, message, Divider } from 'antd';
 import { UserOutlined, MailOutlined, PhoneOutlined, TrophyOutlined, IdcardOutlined, LockOutlined } from '@ant-design/icons';
 import { apiClient } from '../../config/axios';
+import { useCentre } from '../../context/CentreContext';
 
 interface StaffFormDrawerProps {
     open: boolean;
@@ -39,6 +40,7 @@ export const StaffFormDrawer: React.FC<StaffFormDrawerProps> = ({
     onSuccess,
     initialData
 }) => {
+    const { centres, selectedCentreId } = useCentre();
     const [form] = Form.useForm();
     const [submitting, setSubmitting] = useState<boolean>(false);
     const [staffRole, setStaffRole] = useState<'COACH' | 'DIRECTOR'>('COACH');
@@ -59,6 +61,7 @@ export const StaffFormDrawer: React.FC<StaffFormDrawerProps> = ({
                     employeeId: initialData.employeeId,
                     specialization: initialData.specialization,
                     licenseLevel: initialData.licenseLevel,
+                    centreId: initialData.centreId || undefined,
                     enabled: initialData.enabled !== undefined ? initialData.enabled : true
                 });
             } else {
@@ -66,6 +69,7 @@ export const StaffFormDrawer: React.FC<StaffFormDrawerProps> = ({
                 form.resetFields();
                 form.setFieldsValue({
                     role: 'COACH',
+                    centreId: selectedCentreId || undefined,
                     enabled: true
                 });
             }
@@ -92,6 +96,7 @@ export const StaffFormDrawer: React.FC<StaffFormDrawerProps> = ({
                         phone: values.phone,
                         specialization: values.specialization,
                         licenseLevel: values.licenseLevel,
+                        centreId: values.centreId,
                         employeeId: values.employeeId || undefined,
                         password: values.password || undefined
                     };
@@ -243,7 +248,20 @@ export const StaffFormDrawer: React.FC<StaffFormDrawerProps> = ({
 
                 {staffRole === 'COACH' && (
                     <>
-                        <Divider orientation="left" style={{ margin: '14px 0', fontSize: 13, color: '#4b5563' }}>Technical Qualifications</Divider>
+                        <Divider orientation="left" style={{ margin: '14px 0', fontSize: 13, color: '#4b5563' }}>Centre Assignment & Technical Qualifications</Divider>
+
+                        <Form.Item
+                            name="centreId"
+                            label="Assigned Training Centre"
+                            tooltip="Coaches are scoped to their assigned centre's players and sessions (plus All-Centres special sessions)."
+                            rules={[{ required: true, message: 'Assigned centre is required for coaches' }]}
+                        >
+                            <Select placeholder="Select assigned centre">
+                                {centres.map((c) => (
+                                    <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
+                                ))}
+                            </Select>
+                        </Form.Item>
 
                         <Row gutter={16}>
                             <Col span={12}>

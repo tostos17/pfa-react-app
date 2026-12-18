@@ -21,6 +21,8 @@ import { PlayerDashboard } from './features/portal/PlayerDashboard';
 import { ParentDashboard } from './features/portal/ParentDashboard';
 import { StaffDirectory } from './features/staff/StaffDirectory';
 import { ParentOnboardingPage } from './features/onboarding/ParentOnboardingPage';
+import { CentresManagement } from './features/settings/CentresManagement';
+import { AssessmentManagement } from './features/assessments/AssessmentManagement';
 
 const UnauthorizedView = () => (
   <div style={{ padding: 50, textAlign: 'center' }}>
@@ -30,6 +32,10 @@ const UnauthorizedView = () => (
 
 const router = createBrowserRouter([
   // Public Access Routes
+  {
+    path: '/',
+    element: <LandingPage />,
+  },
   {
     path: '/login',
     element: <LoginView />,
@@ -55,11 +61,6 @@ const router = createBrowserRouter([
   {
     element: <ProtectedRoute />, // Validates active login session globally
     children: [
-      {
-        // Landing Page Route (accessible to authenticated users)
-        path: '/',
-        element: <LandingPage />,
-      },
       {
         element: <ProtectedRoute allowedRoles={['ROLE_PLAYER']} />,
         children: [
@@ -91,6 +92,10 @@ const router = createBrowserRouter([
                 element: <PlayerRoster />,
               },
               {
+                path: '/players/assessments',
+                element: <AssessmentManagement />,
+              },
+              {
                 path: '/players/profile/:playerId',
                 element: <PlayerProfileView />,
               },
@@ -117,6 +122,10 @@ const router = createBrowserRouter([
               {
                 path: '/settings/calendar',
                 element: <AcademicCalendar />,
+              },
+              {
+                path: '/settings/centres',
+                element: <CentresManagement />,
               },
               {
                 path: '/finance/ledger', 

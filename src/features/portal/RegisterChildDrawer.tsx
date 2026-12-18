@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Drawer, Form, Input, Select, DatePicker, InputNumber, Upload, Button, Row, Col, message } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import type { UploadFile } from 'antd';
 import { apiClient } from '../../config/axios';
 import { extractBackendError } from '../../config/errorExtractor';
+import type { CentreDTO } from '../../context/CentreContext';
 
 interface Props {
   open: boolean;
@@ -16,14 +17,24 @@ export const RegisterChildDrawer: React.FC<Props> = ({ open, onClose, onSuccess 
   const [form] = Form.useForm();
   const [submitting, setSubmitting] = useState(false);
   const [fileList, setFileList] = useState<UploadFile[]>([]);
+  const [centres, setCentres] = useState<CentreDTO[]>([]);
   const healthy = Form.useWatch('healthy', form);
+
+  useEffect(() => {
+    if (open) {
+      apiClient.get('/centres').then((res) => {
+        const data = res.data?.body || res.data || [];
+        if (Array.isArray(data)) setCentres(data);
+      }).catch(() => {});
+    }
+  }, [open]);
 
   const handleSubmit = async (values: any) => {
     setSubmitting(true);
     try {
       const fd = new FormData();
       const simple = ['username', 'firstName', 'middleName', 'lastName', 'email', 'phone',
-        'address', 'stateOfOrigin', 'country', 'healthy', 'healthConcernDescription', 'dominantFoot'];
+        'address', 'stateOfOrigin', 'country', 'healthy', 'healthConcernDescription', 'dominantFoot', 'centreId'];
       simple.forEach((k) => {
         if (values[k] !== undefined && values[k] !== null && values[k] !== '') fd.append(k, String(values[k]));
       });
@@ -56,9 +67,24 @@ export const RegisterChildDrawer: React.FC<Props> = ({ open, onClose, onSuccess 
       extra={<Button type="primary" loading={submitting} onClick={() => form.submit()}>Submit</Button>}
     >
       <Form form={form} layout="vertical" onFinish={handleSubmit} initialValues={{ healthy: 'true', country: 'Nigeria' }}>
-        <Form.Item name="username" label="Username" rules={[{ required: true, message: 'Username is required.' }]}>
-          <Input placeholder="Portal username for the child" />
-        </Form.Item>
+        <Row gutter={16}>
+          <Col span={12}>
+            <Form.Item name="username" label="Username" rules={[{ required: true, message: 'Username is required.' }]}>
+              <Input placeholder="Portal username for the child" />
+            </Form.Item>
+          </Col>
+          <Col span={12}>
+            <Form.Item name="centreId" label="Training Centre" rules={[{ required: true, message: 'Please select a centre.' }]}>
+              <Select
+                placeholder="Select training centre"
+                options={centres.map((c) => ({
+                  value: c.id,
+                  label: `${c.name} (₦${Number(c.defaultTuitionFee).toLocaleString()}/term)`
+                }))}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
         <Row gutter={16}>
           <Col span={8}><Form.Item name="firstName" label="First Name" rules={[{ required: true }]}><Input /></Form.Item></Col>
           <Col span={8}><Form.Item name="middleName" label="Middle Name"><Input /></Form.Item></Col>

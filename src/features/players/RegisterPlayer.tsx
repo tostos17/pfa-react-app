@@ -4,6 +4,7 @@ import { UserOutlined, TrophyOutlined, LinkOutlined, SaveOutlined, EnvironmentOu
 import type { UploadFile, UploadProps } from 'antd';
 import { apiClient } from '../../config/axios';
 import { extractBackendError } from '../../config/errorExtractor';
+import { useCentre } from '../../context/CentreContext';
 import './RegisterPlayer.scss';
 
 const { Option } = Select;
@@ -17,6 +18,7 @@ interface ParentOption {
 }
 
 export const RegisterPlayer: React.FC = () => {
+  const { centres, selectedCentreId } = useCentre();
   const [form] = Form.useForm();
   const [submitting, setSubmitting] = useState(false);
   const [loadingParents, setLoadingParents] = useState(false);
@@ -73,6 +75,9 @@ export const RegisterPlayer: React.FC = () => {
 
       if (values.parentId) {
         formData.append('parentId', String(values.parentId));
+      }
+      if (values.centreId) {
+        formData.append('centreId', String(values.centreId));
       }
 
       if (values.dominantFoot) formData.append('dominantFoot', values.dominantFoot);
@@ -329,7 +334,22 @@ export const RegisterPlayer: React.FC = () => {
               </p>
             </Card>
 
-            <Card title={<><LinkOutlined className="card-icon" /> Guardian Relationship</>} className="form-card" style={{ marginTop: '24px' }}>
+            <Card title={<><LinkOutlined className="card-icon" /> Centre & Guardian Relationship</>} className="form-card" style={{ marginTop: '24px' }}>
+              <Form.Item
+                name="centreId"
+                label="Training Centre"
+                initialValue={selectedCentreId || undefined}
+                rules={[{ required: true, message: 'Please select the player training centre.' }]}
+              >
+                <Select placeholder="Select training centre">
+                  {centres.map((c) => (
+                    <Option key={c.id} value={c.id}>
+                      {c.name} (₦{Number(c.defaultTuitionFee).toLocaleString()}/term)
+                    </Option>
+                  ))}
+                </Select>
+              </Form.Item>
+
               <Form.Item 
                 name="parentId" 
                 label="Primary Account Guardian" 

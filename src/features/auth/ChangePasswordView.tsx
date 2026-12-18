@@ -34,14 +34,18 @@ export const ChangePasswordView: React.FC = () => {
       });
 
       const userRaw = localStorage.getItem('pfa_user');
+      let targetPath = '/dashboard';
       if (userRaw) {
         const user: AuthUser = JSON.parse(userRaw);
         user.requirePasswordChange = false;
         localStorage.setItem('pfa_user', JSON.stringify(user));
+        const roles = user.roles || [];
+        if (roles.includes('ROLE_PLAYER')) targetPath = '/portal/player';
+        else if (roles.includes('ROLE_PARENT')) targetPath = '/portal/parent';
       }
 
       notify.success('Password updated successfully! Welcome to the academy.');
-      navigate('/');
+      navigate(targetPath);
     } catch (error: any) {
       if (error.response?.data?.message) {
         setErrorMessage(error.response.data.message);

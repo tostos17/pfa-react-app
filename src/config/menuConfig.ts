@@ -16,7 +16,7 @@ export const menuConfiguration: MenuItem[] = [
     children: [
       { key: '/players/register', label: 'Register Player', path: '/players/register', roles: ['ROLE_ADMIN'] },
       { key: '/players/view', label: 'View Players', path: '/players/view', roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_COACH'] },
-      { key: '/players/assessments', label: 'Record Assessment Scores', path: '/players/assessments', roles: ['ROLE_COACH', 'ROLE_ADMIN'] }
+      { key: '/players/assessments', label: 'Record Assessment Scores', path: '/players/assessments', roles: ['ROLE_COACH', 'ROLE_ADMIN', 'ROLE_DIRECTOR'] }
     ]
   },
   {
@@ -73,9 +73,10 @@ export const menuConfiguration: MenuItem[] = [
   {
     key: 'system-settings',
     label: 'System Configurations',
-    roles: ['ROLE_ADMIN'],
+    roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'],
     children: [
-      { key: '/settings/calendar', label: 'Academic Calendar', path: '/settings/calendar', roles: ['ROLE_ADMIN'] }
+      { key: '/settings/calendar', label: 'Academic Calendar', path: '/settings/calendar', roles: ['ROLE_ADMIN'] },
+      { key: '/settings/centres', label: 'Academy Centres', path: '/settings/centres', roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'] }
     ]
   }
 ];

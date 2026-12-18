@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Avatar, Tag, Row, Col, Typography, Spin, Timeline, Alert, Table, Select, Empty, Statistic, Tabs, Divider, Space, Button } from 'antd';
-import { UserOutlined, CalendarOutlined, TrophyOutlined, WalletOutlined, FileTextOutlined, ContactsOutlined, UserAddOutlined } from '@ant-design/icons';
+import { UserOutlined, CalendarOutlined, TrophyOutlined, WalletOutlined, FileTextOutlined, UserAddOutlined } from '@ant-design/icons';
 import { apiClient } from '../../config/axios';
 import { LogoutButton } from '../auth/LogoutButton';
 import { RegisterChildDrawer } from './RegisterChildDrawer';
+import { getCentreTagColor } from '../../context/CentreContext';
+import { PortalAssessmentsPanel } from '../assessments/PortalAssessmentsPanel';
 import './ParentDashboard.scss';
 
 const { Title, Text } = Typography;
@@ -18,6 +20,7 @@ export const ParentDashboard: React.FC = () => {
     const [loadingChild, setLoadingChild] = useState<boolean>(false);
     const [registerOpen, setRegisterOpen] = useState<boolean>(false);
     const [reloadKey, setReloadKey] = useState<number>(0);
+    const [activePortalTab, setActivePortalTab] = useState<string>('athletes');
 
     useEffect(() => {
         const fetchDashboard = async () => {
@@ -71,13 +74,26 @@ export const ParentDashboard: React.FC = () => {
         );
     }
 
-    const { parent, children, invoices = [], payments = [] } = dashboardData;
+    const { parent, children, invoices = [], payments = [], assessments = [], financialSummary } = dashboardData;
 
-    // Calculate outstanding financial metrics
-    const totalBilled = invoices.reduce((sum: number, inv: any) => sum + (Number(inv.amount) || 0), 0);
-    const totalPaid = payments.reduce((sum: number, pay: any) => sum + (Number(pay.amount) || 0), 0);
-    const outstandingBalance = Math.max(0, totalBilled - totalPaid);
+    // Calculate outstanding financial metrics using server-computed net discounted balances
     const outstandingInvoices = invoices.filter((inv: any) => inv.status !== 'PAID' && inv.status !== 'SETTLED');
+    const totalDiscountSavings =
+        financialSummary?.totalDiscountSavings !== undefined
+            ? Number(financialSummary.totalDiscountSavings)
+            : invoices.reduce((sum: number, inv: any) => sum + (Number(inv.discountAmount) || 0), 0);
+    const outstandingBalance =
+        financialSummary?.totalOutstanding !== undefined
+            ? Number(financialSummary.totalOutstanding)
+            : outstandingInvoices.reduce((sum: number, inv: any) => sum + (Number(inv.amountDue ?? inv.amount) || 0), 0);
+    const outstandingGrossTotal = outstandingInvoices.reduce(
+        (sum: number, inv: any) => sum + Number(inv.grossAmount ?? inv.amount ?? 0),
+        0
+    );
+    const outstandingDiscountTotal = outstandingInvoices.reduce(
+        (sum: number, inv: any) => sum + Number(inv.discountAmount ?? 0),
+        0
+    );
 
     // Columns config for invoices ledger table
     const invoiceColumns = [
@@ -94,23 +110,85 @@ export const ParentDashboard: React.FC = () => {
             render: (player: any) => <Text>{player ? `${player.firstName} ${player.lastName}` : '—'}</Text>
         },
         {
+            title: 'Category / Phase',
+            dataIndex: 'category',
+            key: 'category',
+            render: (category: string, record: any) => (
+                <div>
+                    <Tag color="blue" style={{ marginBottom: 2 }}>{category || 'TUITION'}</Tag>
+                    {record.termDisplayName && record.termDisplayName !== 'N/A' && (
+                        <div style={{ fontSize: 11, color: '#8c8c8c' }}>{record.termDisplayName}</div>
+                    )}
+                </div>
+            )
+        },
+        {
             title: 'Issue Date',
             dataIndex: 'issueDate',
             key: 'issueDate'
         },
         {
-            title: 'Amount Billed',
+            title: 'Gross Amount',
+            dataIndex: 'grossAmount',
+            key: 'grossAmount',
+            align: 'right' as const,
+            render: (gross: number, record: any) => {
+                const grossVal = Number(gross ?? record.amount ?? 0);
+                const hasDiscount = Number(record.discountPercent || 0) > 0;
+                return hasDiscount ? (
+                    <Text delete type="secondary">₦{grossVal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text>
+                ) : (
+                    <Text>₦{grossVal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text>
+                );
+            }
+        },
+        {
+            title: 'Discount',
+            dataIndex: 'discountPercent',
+            key: 'discountPercent',
+            align: 'right' as const,
+            render: (pct: number, record: any) => {
+                const percent = Number(pct || 0);
+                const discAmt = Number(record.discountAmount || 0);
+                if (percent <= 0 && discAmt <= 0) {
+                    return <Text type="secondary">—</Text>;
+                }
+                return (
+                    <Tag color="green" style={{ fontWeight: 600, margin: 0 }}>
+                        -{percent}% (-₦{discAmt.toLocaleString(undefined, { minimumFractionDigits: 2 })})
+                    </Tag>
+                );
+            }
+        },
+        {
+            title: 'Net Billed',
             dataIndex: 'amount',
             key: 'amount',
             align: 'right' as const,
-            render: (amt: number) => <Text style={{ fontWeight: 'bold' }}>₦{Number(amt).toLocaleString()}</Text>
+            render: (amt: number) => <Text strong>₦{Number(amt || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text>
+        },
+        {
+            title: 'Amount Due',
+            dataIndex: 'amountDue',
+            key: 'amountDue',
+            align: 'right' as const,
+            render: (due: number, record: any) => {
+                const dueVal = Number(due ?? record.amount ?? 0);
+                return dueVal === 0 ? (
+                    <Tag color="green">Settled</Tag>
+                ) : (
+                    <Tag color="red" style={{ fontWeight: 600, margin: 0 }}>
+                        ₦{dueVal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </Tag>
+                );
+            }
         },
         {
             title: 'Status',
             dataIndex: 'status',
             key: 'status',
             render: (status: string) => {
-                const color = status === 'PAID' ? 'green' : status === 'PARTIALLY_PAID' ? 'orange' : 'volcano';
+                const color = status === 'PAID' || status === 'SETTLED' ? 'green' : status === 'PARTIALLY_PAID' ? 'orange' : 'volcano';
                 return <Tag color={color}>{status || 'PENDING'}</Tag>;
             }
         }
@@ -192,12 +270,26 @@ export const ParentDashboard: React.FC = () => {
                             <Col span={24} style={{ textAlign: 'right' }}>
                                 <div className="balance-badge-widget">
                                     <Statistic 
-                                        title={<span style={{ color: '#a0a0a0' }}>Outstanding Invoices Balance</span>} 
+                                        title={
+                                            <span style={{ color: '#a0a0a0' }}>
+                                                Outstanding Invoices Balance
+                                                {outstandingInvoices.length > 0
+                                                    ? ` (${outstandingInvoices.length} ${outstandingInvoices.length === 1 ? 'invoice' : 'invoices'})`
+                                                    : ''}
+                                            </span>
+                                        } 
                                         value={outstandingBalance} 
                                         precision={2} 
                                         prefix="₦" 
                                         valueStyle={{ color: outstandingBalance > 0 ? '#ff4d4f' : '#52c41a', fontWeight: 'bold' }} 
                                     />
+                                    {totalDiscountSavings > 0 && (
+                                        <div style={{ marginTop: 6 }}>
+                                            <Tag color="green" style={{ margin: 0, fontWeight: 500 }}>
+                                                Includes ₦{totalDiscountSavings.toLocaleString(undefined, { minimumFractionDigits: 2 })} tuition discount
+                                            </Tag>
+                                        </div>
+                                    )}
                                 </div>
                             </Col>
                         </Row>
@@ -205,7 +297,7 @@ export const ParentDashboard: React.FC = () => {
                 </Row>
             </div>
 
-            <Tabs defaultActiveKey="athletes" className="parent-portal-tabs" style={{ marginTop: '24px' }}>
+            <Tabs activeKey={activePortalTab} onChange={setActivePortalTab} className="parent-portal-tabs" style={{ marginTop: '24px' }}>
                 {/* TAB 1: Linked Athletes tracking */}
                 <TabPane tab={<span><UserOutlined /> Roster & Progress</span>} key="athletes">
                     <Card bordered={false} className="portal-switcher-card">
@@ -218,7 +310,9 @@ export const ParentDashboard: React.FC = () => {
                                 placeholder="Choose registered athlete"
                             >
                                 {children.map((c: any) => (
-                                    <Option key={c.id} value={c.id}>{c.firstName} {c.lastName}</Option>
+                                    <Option key={c.id} value={c.id}>
+                                        {c.firstName} {c.lastName}{c.centreName ? ` (${c.centreName})` : ''}{c.discounted && Number(c.percentDiscount) > 0 ? ` • ${c.percentDiscount}% off` : ''}
+                                    </Option>
                                 ))}
                             </Select>
                             <Button type="primary" icon={<UserAddOutlined />} onClick={() => setRegisterOpen(true)}>
@@ -243,6 +337,16 @@ export const ParentDashboard: React.FC = () => {
                                         <Tag color={childDetails.child?.status === 'ACTIVE' ? 'green' : 'orange'} style={{ marginTop: '4px' }}>
                                             {childDetails.child?.status || 'ACTIVE'}
                                         </Tag>
+                                        {childDetails.child?.centreName && (
+                                            <Tag color={getCentreTagColor(childDetails.child?.centreCode || childDetails.child?.centreName)} style={{ marginTop: '4px' }}>
+                                                {childDetails.child.centreName}
+                                            </Tag>
+                                        )}
+                                        {childDetails.child?.discounted && Number(childDetails.child?.percentDiscount) > 0 && (
+                                            <Tag color="green" style={{ marginTop: '4px' }}>
+                                                {childDetails.child.percentDiscount}% Tuition Discount
+                                            </Tag>
+                                        )}
                                     </div>
                                     <Divider />
                                     <Row gutter={[12, 12]} style={{ fontSize: '13px' }}>
@@ -263,12 +367,42 @@ export const ParentDashboard: React.FC = () => {
 
                                         <Col span={12}><Text type="secondary">Date of Birth:</Text></Col>
                                         <Col span={12}><Text>{childDetails.child?.dateOfBirth}</Text></Col>
+
+                                        <Col span={12}><Text type="secondary">Tuition Fee Tier:</Text></Col>
+                                        <Col span={12}>
+                                            {childDetails.child?.discounted && Number(childDetails.child?.percentDiscount) > 0 ? (
+                                                <Tag color="green" style={{ fontWeight: 600 }}>
+                                                    {childDetails.child.percentDiscount}% Discount Applied
+                                                </Tag>
+                                            ) : (
+                                                <Text>Standard Centre Tuition</Text>
+                                            )}
+                                        </Col>
                                         
                                         <Col span={12}><Text type="secondary">Missed Sessions:</Text></Col>
                                         <Col span={12}>
                                             <Tag color={childDetails.missedTrainingsCount > 0 ? 'red' : 'green'} style={{ fontWeight: 'bold' }}>
                                                 {childDetails.missedTrainingsCount || 0}
                                             </Tag>
+                                        </Col>
+
+                                        <Col span={12}><Text type="secondary">Latest Assessment:</Text></Col>
+                                        <Col span={12}>
+                                            {childDetails.assessments && childDetails.assessments.length > 0 ? (
+                                                <Space size={4} wrap>
+                                                    <Tag color="blue" style={{ fontWeight: 700, margin: 0 }}>
+                                                        {Number(childDetails.assessments[0].overallAverage).toFixed(2)}/5 ({childDetails.assessments[0].performanceBand})
+                                                    </Tag>
+                                                    <a
+                                                        onClick={() => setActivePortalTab('assessments')}
+                                                        style={{ fontSize: 12, cursor: 'pointer' }}
+                                                    >
+                                                        View all
+                                                    </a>
+                                                </Space>
+                                            ) : (
+                                                <Text type="secondary">Not evaluated yet</Text>
+                                            )}
                                         </Col>
                                     </Row>
                                 </Card>
@@ -281,10 +415,13 @@ export const ParentDashboard: React.FC = () => {
                                     ) : (
                                         <Timeline mode="left">
                                             {childDetails.upcomingTrainings?.map((t: any) => (
-                                                <Timeline.Item key={t.id} label={`${t.date}`} color="blue">
-                                                    <Text strong>{t.theme}</Text>
+                                                <Timeline.Item key={t.id} label={`${t.date}`} color={t.scope === 'ALL_CENTRES' ? 'purple' : 'blue'}>
+                                                    <Space size={6} wrap>
+                                                        <Text strong>{t.theme}</Text>
+                                                        {t.scope === 'ALL_CENTRES' && <Tag color="purple">All Centres (Special)</Tag>}
+                                                    </Space>
                                                     <div style={{ fontSize: '12px', color: '#8c8c8c' }}>
-                                                        Time: {t.startTime} - {t.endTime}
+                                                        Time: {t.startTime} - {t.endTime}{t.venue ? ` | Venue: ${t.venue}` : ''}
                                                     </div>
                                                 </Timeline.Item>
                                             ))}
@@ -313,15 +450,41 @@ export const ParentDashboard: React.FC = () => {
                     )}
                 </TabPane>
 
-                {/* TAB 2: Financial Account details */}
+                {/* TAB 2: Children's Technical Assessment Scores */}
+                <TabPane tab={<span><TrophyOutlined /> Assessment Scores ({assessments.length})</span>} key="assessments">
+                    <PortalAssessmentsPanel
+                        assessments={assessments}
+                        title="Children's Technical Assessment Records"
+                        showPlayerColumn
+                        childrenOptions={children}
+                        emptyDescription="No technical assessment scores have been recorded for your child/children yet."
+                    />
+                </TabPane>
+
+                {/* TAB 3: Financial Account details */}
                 <TabPane tab={<span><WalletOutlined /> Invoices & Payments</span>} key="finances">
                     <Row gutter={[24, 24]}>
                         <Col span={24}>
                             <Card title={<span><FileTextOutlined style={{ color: '#1890ff' }} /> Outstanding Invoices</span>} className="portal-premium-card" style={{ marginBottom: '24px' }}>
+                                {outstandingDiscountTotal > 0 && (
+                                    <Alert
+                                        type="success"
+                                        showIcon
+                                        style={{ marginBottom: 16 }}
+                                        message={
+                                            <span>
+                                                Tuition discount applied — Gross: <strong>₦{outstandingGrossTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+                                                {' '}− Discount: <strong>₦{outstandingDiscountTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+                                                {' '}→ Net Outstanding: <strong>₦{outstandingBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+                                            </span>
+                                        }
+                                    />
+                                )}
                                 <Table 
                                     dataSource={outstandingInvoices} 
                                     columns={invoiceColumns} 
                                     rowKey="id" 
+                                    scroll={{ x: 'max-content' }}
                                     pagination={{ pageSize: 5 }} 
                                     locale={{ emptyText: <Empty description="No outstanding invoices billed to your account." /> }}
                                 />
@@ -332,6 +495,7 @@ export const ParentDashboard: React.FC = () => {
                                     dataSource={payments} 
                                     columns={paymentColumns} 
                                     rowKey="id" 
+                                    scroll={{ x: 'max-content' }}
                                     pagination={{ pageSize: 5 }}
                                     locale={{ emptyText: <Empty description="No logged payment transactions registered." /> }}
                                 />

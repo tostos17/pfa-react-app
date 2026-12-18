@@ -206,6 +206,16 @@ export const ParentChildrenRoster: React.FC = () => {
         </Tag>
       ),
     },
+    {
+      title: 'Profile & Scores',
+      key: 'profile',
+      align: 'center',
+      render: (_, record) => (
+        <Button type="link" size="small" onClick={() => navigate(`/players/profile/${record.playerId}`)}>
+          View Profile &amp; Scores
+        </Button>
+      ),
+    },
   ];
 
   const formatDate = (dateString: string | null | undefined) => {
@@ -269,7 +279,7 @@ export const ParentChildrenRoster: React.FC = () => {
       align: 'right',
       render: (val: number) => (
         <Tag color="red" style={{ fontWeight: 600 }}>
-          ₦${val.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          ₦{val.toLocaleString(undefined, { minimumFractionDigits: 2 })}
         </Tag>
       ),
     },
@@ -323,7 +333,7 @@ export const ParentChildrenRoster: React.FC = () => {
       dataIndex: 'amountPaid',
       key: 'amountPaid',
       align: 'right',
-      render: (val: number) => <Text type="success" strong>₦${val.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text>,
+      render: (val: number) => <Text type="success" strong>₦{val.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text>,
     },
     {
       title: 'Payment Date',

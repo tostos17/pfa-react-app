@@ -4,6 +4,7 @@ import { apiClient } from '../../config/axios';
 import type { LoginResponse } from '../../types/auth';
 import { notify } from '../../config/notifications';
 import { normalizeRoles } from '../../utils/authRoles';
+import pfaLogo from '../../assets/pfa-logo.jpg';
 import './LoginView.scss';
 
 export const LoginView: React.FC = () => {
@@ -39,8 +40,8 @@ export const LoginView: React.FC = () => {
       }
 
       const roles = normalizedUser.roles || [];
-      if (roles.includes('ROLE_PLAYER')) navigate('/player-portal');
-      else if (roles.includes('ROLE_PARENT')) navigate('/parent-portal');
+      if (roles.includes('ROLE_PLAYER')) navigate('/portal/player');
+      else if (roles.includes('ROLE_PARENT')) navigate('/portal/parent');
       else if (roles.includes('ROLE_ADMIN') || roles.includes('ROLE_DIRECTOR') || roles.includes('ROLE_COACH')) {
         navigate('/dashboard');
       } else {
@@ -56,7 +57,10 @@ export const LoginView: React.FC = () => {
   return (
     <div className="login-container">
       <div className="brand-panel">
-        <div className="logo-text">PIONEERS FOOTBALL ACADEMY</div>
+        <div className="logo-text" style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer' }} onClick={() => navigate('/')}>
+          <img src={pfaLogo} alt="Pioneers Football Academy" style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'contain', background: '#fff', padding: 3 }} />
+          <span>PIONEERS FOOTBALL ACADEMY</span>
+        </div>
         <div className="brand-manifesto">
           <h1>
             Develop the Athlete.<br />
@@ -112,6 +116,16 @@ export const LoginView: React.FC = () => {
               {loading ? 'Authenticating…' : 'Authenticate Session'}
             </button>
           </form>
+
+          <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13 }}>
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              style={{ background: 'none', border: 'none', color: '#475569', cursor: 'pointer', textDecoration: 'underline' }}
+            >
+              ← Return to Academy Website
+            </button>
+          </div>
         </div>
       </div>
     </div>

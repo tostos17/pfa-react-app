@@ -5,6 +5,8 @@ export interface AuthUser {
   profilePictureUrl?: string;
   associatedId?: number;
   requirePasswordChange: boolean;
+  centreId?: number | null;
+  centreName?: string | null;
 }
 
 export interface LoginResponse {
@@ -15,4 +17,6 @@ export interface LoginResponse {
   profilePictureUrl?: string;
   associatedId?: number;
   requirePasswordChange: boolean;
+  centreId?: number | null;
+  centreName?: string | null;
 }

@@ -7,11 +7,13 @@ import {
 import {
     PlusOutlined, CheckCircleOutlined, CalendarOutlined,
     TeamOutlined, EditOutlined, EyeOutlined, ClockCircleOutlined,
-    UserOutlined, CheckOutlined, ExclamationCircleOutlined, StopOutlined
+    UserOutlined, CheckOutlined, ExclamationCircleOutlined, StopOutlined,
+    BankOutlined, EnvironmentOutlined
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { apiClient } from '../../config/axios';
 import { hasAnyRole } from '../../utils/authRoles';
+import { useCentre, getCentreTagColor } from '../../context/CentreContext';
 import dayjs from 'dayjs';
 import './TrainingManagement.scss';
 
@@ -25,6 +27,11 @@ interface TrainingSessionDTO {
     endTime: string;
     activities: string;
     status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+    scope?: 'CENTRE' | 'ALL_CENTRES';
+    centreId?: number | null;
+    centreCode?: string | null;
+    centreName?: string | null;
+    venue?: string | null;
     isEnded?: boolean;
 }
 
@@ -34,12 +41,16 @@ interface AttendeeRosterItem {
     lastName: string;
     playerId?: string;
     employeeId?: string;
+    centreId?: number | null;
+    centreCode?: string | null;
+    centreName?: string | null;
     status?: 'PRESENT' | 'ABSENT' | 'EXCUSED' | 'INJURED';
     remarks?: string;
     hasRecordedAttendance?: boolean;
 }
 
 export const TrainingManagement: React.FC = () => {
+    const { centres, selectedCentreId, isCrossCentre, userCentreId, userCentreName } = useCentre();
     const [sessions, setSessions] = useState<TrainingSessionDTO[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
 
@@ -59,10 +70,13 @@ export const TrainingManagement: React.FC = () => {
     // Interactive filters & batch selection
     const [activeTab, setActiveTab] = useState<string>('pending');
     const [searchQuery, setSearchQuery] = useState<string>('');
+    const [attendanceCentreFilter, setAttendanceCentreFilter] = useState<number | null>(null);
     const [selectedPlayerIds, setSelectedPlayerIds] = useState<number[]>([]);
     const [batchStatus, setBatchStatus] = useState<'PRESENT' | 'ABSENT' | 'EXCUSED' | 'INJURED'>('PRESENT');
 
     const [form] = Form.useForm();
+    const watchedScope = Form.useWatch('scope', form);
+    const watchedLocationType = Form.useWatch('locationType', form);
 
     // Authenticated User & Roles
     const currentUser = useMemo(() => {
@@ -109,12 +123,14 @@ export const TrainingManagement: React.FC = () => {
 
     useEffect(() => {
         fetchSessions();
-    }, []);
+    }, [selectedCentreId]);
 
     const fetchSessions = async () => {
         setLoading(true);
         try {
-            const res = await apiClient.get('/trainings');
+            const res = await apiClient.get('/trainings', {
+                params: selectedCentreId ? { centreId: selectedCentreId } : undefined
+            });
             const data = res.data?.body || res.data || [];
             setSessions(data);
         } catch {
@@ -150,12 +166,18 @@ export const TrainingManagement: React.FC = () => {
                 }))
             );
 
+            const scope: 'CENTRE' | 'ALL_CENTRES' = isCrossCentre ? (values.scope || 'CENTRE') : 'CENTRE';
+            const isNeutralGround = scope === 'ALL_CENTRES' && values.locationType === 'NEUTRAL';
+
             const payload = {
                 theme: values.theme,
                 date: values.date.format('YYYY-MM-DD'),
                 startTime: values.startTime.format('HH:mm:ss'),
                 endTime: values.endTime.format('HH:mm:ss'),
-                activities: serializedActivities
+                activities: serializedActivities,
+                scope,
+                centreId: isNeutralGround ? null : (isCrossCentre ? values.centreId : userCentreId),
+                venue: isNeutralGround ? values.venue : (values.venue || undefined)
             };
 
             await apiClient.post('/trainings', payload);
@@ -163,8 +185,8 @@ export const TrainingManagement: React.FC = () => {
             setIsCreateModalOpen(false);
             form.resetFields();
             fetchSessions();
-        } catch {
-            message.error('Failed to schedule training session.');
+        } catch (err: any) {
+            message.error(err?.response?.data?.message || 'Failed to schedule training session.');
         }
     };
 
@@ -173,6 +195,7 @@ export const TrainingManagement: React.FC = () => {
         setIsAttendanceOpen(true);
         setLoadingRoster(true);
         setSearchQuery('');
+        setAttendanceCentreFilter(null);
         setSelectedPlayerIds([]);
 
         try {
@@ -381,10 +404,13 @@ export const TrainingManagement: React.FC = () => {
         return { total, present, pending, other };
     }, [playersRoster]);
 
-    // Filtered players according to active tab and search query
+    // Filtered players according to active tab, centre filter (for special sessions), and search query
     const filteredPlayers = useMemo(() => {
         return playersRoster.filter(player => {
-            const matchesQuery = `${player.firstName} ${player.lastName} ${player.playerId || ''}`
+            if (attendanceCentreFilter && Number(player.centreId) !== Number(attendanceCentreFilter)) {
+                return false;
+            }
+            const matchesQuery = `${player.firstName} ${player.lastName} ${player.playerId || ''} ${player.centreName || ''}`
                 .toLowerCase()
                 .includes(searchQuery.toLowerCase());
             if (!matchesQuery) return false;
@@ -394,7 +420,7 @@ export const TrainingManagement: React.FC = () => {
             if (activeTab === 'other') return player.hasRecordedAttendance && player.status !== 'PRESENT';
             return true; // 'all'
         });
-    }, [playersRoster, activeTab, searchQuery]);
+    }, [playersRoster, activeTab, searchQuery, attendanceCentreFilter]);
 
     // Sessions Table Columns
     const columns: ColumnsType<TrainingSessionDTO> = [
@@ -409,6 +435,36 @@ export const TrainingManagement: React.FC = () => {
                     </Space>
                 </Space>
             )
+        },
+        {
+            title: 'Centre & Venue',
+            key: 'centreScope',
+            render: (_, record) => {
+                if (record.scope === 'ALL_CENTRES') {
+                    return (
+                        <Space direction="vertical" size={2}>
+                            <Tag color="purple" icon={<TeamOutlined />} style={{ fontWeight: 600 }}>
+                                All Centres (Special)
+                            </Tag>
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                                <EnvironmentOutlined /> {record.centreName ? `Host: ${record.centreName}` : `Neutral: ${record.venue || 'TBD'}`}
+                            </Text>
+                        </Space>
+                    );
+                }
+                return (
+                    <Space direction="vertical" size={2}>
+                        <Tag color={getCentreTagColor(record.centreCode || record.centreName)} icon={<BankOutlined />}>
+                            {record.centreName || 'Owutu Centre'}
+                        </Tag>
+                        {record.venue && record.venue !== record.centreName && (
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                                <EnvironmentOutlined /> {record.venue}
+                            </Text>
+                        )}
+                    </Space>
+                );
+            }
         },
         {
             title: 'Activities / Drills',
@@ -507,10 +563,92 @@ export const TrainingManagement: React.FC = () => {
                 width={650}
                 destroyOnClose
             >
-                <Form form={form} layout="vertical" onFinish={handleCreateSession} initialValues={{ date: dayjs(), startTime: dayjs().hour(9).minute(0), endTime: dayjs().hour(11).minute(0) }}>
+                <Form
+                    form={form}
+                    layout="vertical"
+                    onFinish={handleCreateSession}
+                    initialValues={{
+                        scope: 'CENTRE',
+                        locationType: 'HOST_CENTRE',
+                        centreId: isCrossCentre ? (selectedCentreId || centres[0]?.id) : userCentreId,
+                        date: dayjs(),
+                        startTime: dayjs().hour(9).minute(0),
+                        endTime: dayjs().hour(11).minute(0)
+                    }}
+                >
                     <Form.Item name="theme" label="Session Focus Theme" rules={[{ required: true, message: 'Focus theme required' }]}>
                         <Input placeholder="e.g. Counter-attacking shape and quick transitions" />
                     </Form.Item>
+
+                    {isCrossCentre ? (
+                        <>
+                            <Form.Item
+                                name="scope"
+                                label="Session Participation Scope"
+                                rules={[{ required: true }]}
+                            >
+                                <Radio.Group buttonStyle="solid" style={{ width: '100%' }}>
+                                    <Radio.Button value="CENTRE" style={{ width: '50%', textAlign: 'center' }}>
+                                        Single Centre Session
+                                    </Radio.Button>
+                                    <Radio.Button value="ALL_CENTRES" style={{ width: '50%', textAlign: 'center' }}>
+                                        Special Session (All Centres)
+                                    </Radio.Button>
+                                </Radio.Group>
+                            </Form.Item>
+
+                            {(watchedScope || 'CENTRE') === 'CENTRE' ? (
+                                <Form.Item
+                                    name="centreId"
+                                    label="Target Centre"
+                                    rules={[{ required: true, message: 'Please select the centre for this session' }]}
+                                >
+                                    <Select placeholder="Select training centre">
+                                        {centres.map((c) => (
+                                            <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
+                                        ))}
+                                    </Select>
+                                </Form.Item>
+                            ) : (
+                                <>
+                                    <Form.Item name="locationType" label="Special Session Location">
+                                        <Radio.Group>
+                                            <Radio value="HOST_CENTRE">Hosted at one of the Centres</Radio>
+                                            <Radio value="NEUTRAL">Neutral Ground / External Venue</Radio>
+                                        </Radio.Group>
+                                    </Form.Item>
+                                    {(watchedLocationType || 'HOST_CENTRE') === 'HOST_CENTRE' ? (
+                                        <Form.Item
+                                            name="centreId"
+                                            label="Host Centre"
+                                            rules={[{ required: true, message: 'Please select the host centre' }]}
+                                        >
+                                            <Select placeholder="Select host centre">
+                                                {centres.map((c) => (
+                                                    <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
+                                                ))}
+                                            </Select>
+                                        </Form.Item>
+                                    ) : (
+                                        <Form.Item
+                                            name="venue"
+                                            label="Neutral Ground Venue"
+                                            rules={[{ required: true, message: 'Please enter the neutral ground venue name' }]}
+                                        >
+                                            <Input prefix={<EnvironmentOutlined />} placeholder="e.g. Ikorodu Township Stadium" />
+                                        </Form.Item>
+                                    )}
+                                </>
+                            )}
+                        </>
+                    ) : (
+                        <Alert
+                            type="info"
+                            showIcon
+                            style={{ marginBottom: 16 }}
+                            message={`Scheduling for your assigned centre: ${userCentreName || 'Assigned Centre'}`}
+                        />
+                    )}
 
                     <Row gutter={16}>
                         <Col span={8}>
@@ -590,9 +728,20 @@ export const TrainingManagement: React.FC = () => {
                 title={
                     <Space direction="vertical" size={1}>
                         <Text strong style={{ fontSize: '16px' }}>Attendance: {selectedSession?.theme}</Text>
-                        <Space size="middle" style={{ fontSize: '12px', color: '#6b7280' }}>
+                        <Space size="middle" style={{ fontSize: '12px', color: '#6b7280' }} wrap>
                             <span><CalendarOutlined /> {selectedSession?.date}</span>
                             <span><ClockCircleOutlined /> {selectedSession?.startTime.substring(0, 5)} - {selectedSession?.endTime.substring(0, 5)}</span>
+                            {selectedSession?.scope === 'ALL_CENTRES' ? (
+                                <Tag color="purple">
+                                    All Centres (Special){selectedSession?.venue ? ` • ${selectedSession.venue}` : ''}
+                                </Tag>
+                            ) : (
+                                selectedSession?.centreName && (
+                                    <Tag color={getCentreTagColor(selectedSession.centreCode || selectedSession.centreName)}>
+                                        {selectedSession.centreName}
+                                    </Tag>
+                                )
+                            )}
                             {selectedSession?.status === 'IN_PROGRESS' && <Tag color="processing">LIVE TRAINING</Tag>}
                         </Space>
                     </Space>
@@ -730,14 +879,28 @@ export const TrainingManagement: React.FC = () => {
                                 )}
 
                                 {/* Filter Toolbar */}
-                                <div className="filter-toolbar">
+                                <div className="filter-toolbar" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                                     <Input
                                         placeholder="Search by athlete name or ID..."
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         allowClear
                                         className="search-input"
+                                        style={{ flex: 1, minWidth: 200 }}
                                     />
+                                    {selectedSession?.scope === 'ALL_CENTRES' && (
+                                        <Select
+                                            placeholder="Filter by Centre"
+                                            value={attendanceCentreFilter ?? 'ALL'}
+                                            onChange={(val) => setAttendanceCentreFilter(val === 'ALL' ? null : Number(val))}
+                                            style={{ width: 170 }}
+                                        >
+                                            <Select.Option value="ALL">All Centres</Select.Option>
+                                            {centres.map((c) => (
+                                                <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
+                                            ))}
+                                        </Select>
+                                    )}
                                     {canUpdateAttendance && activeTab === 'pending' && (
                                         <Button
                                             size="small"
@@ -780,6 +943,11 @@ export const TrainingManagement: React.FC = () => {
                                                             <span className="attendee-name">{player.firstName} {player.lastName}</span>
                                                             <span className="attendee-sub">
                                                                 <span>{player.playerId || 'PFA-ATHLETE'}</span>
+                                                                {player.centreName && (
+                                                                    <Tag color={getCentreTagColor(player.centreCode || player.centreName)} style={{ margin: 0, fontSize: '11px' }}>
+                                                                        {player.centreName}
+                                                                    </Tag>
+                                                                )}
                                                                 {player.hasRecordedAttendance ? (
                                                                     <Tag
                                                                         color={

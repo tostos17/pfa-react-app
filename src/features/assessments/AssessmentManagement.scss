@@ -1,0 +1,224 @@
+.assessments-page-root {
+  padding: 24px;
+  max-width: 100%;
+
+  .assessments-page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .kpi-card {
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(10, 34, 64, 0.05);
+    border-top: 3px solid #cbd5e1;
+
+    &.kpi-navy {
+      border-top-color: #0a2240;
+    }
+
+    &.kpi-crimson {
+      border-top-color: #d9232a;
+    }
+  }
+
+  .filter-bar-card {
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(10, 34, 64, 0.05);
+  }
+
+  .score-sheet-card {
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(10, 34, 64, 0.06);
+  }
+
+  /* Official PFA Performance Score Sheet Table Header Colors */
+  .official-score-table {
+    .ant-table-thead > tr > th.group-header-navy {
+      background-color: #0a2240 !important;
+      color: #ffffff !important;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-align: center;
+    }
+
+    .ant-table-thead > tr > th.sub-header-navy {
+      background-color: #edf2f8 !important;
+      color: #0a2240 !important;
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+
+    .ant-table-thead > tr > th.group-header-crimson {
+      background-color: #d9232a !important;
+      color: #ffffff !important;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-align: center;
+    }
+
+    .ant-table-thead > tr > th.sub-header-crimson {
+      background-color: #fef2f2 !important;
+      color: #b91c1c !important;
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+  }
+
+  .scoring-scale-legend {
+    margin-top: 16px;
+    padding: 12px 16px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #d9232a;
+    border-radius: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    font-size: 12.5px;
+    color: #334155;
+
+    strong {
+      color: #0a2240;
+      letter-spacing: 0.5px;
+    }
+  }
+
+  .domain-entry-card {
+    &.domain-navy .ant-card-head {
+      background: #0a2240;
+      color: #ffffff;
+    }
+
+    &.domain-crimson .ant-card-head {
+      background: #d9232a;
+      color: #ffffff;
+    }
+  }
+
+  /* Print-only official score sheet elements */
+  .print-official-header,
+  .print-signature-strip {
+    display: none;
+  }
+}
+
+/* Official Score Sheet Print Layout */
+@media print {
+  .sidebar-container,
+  .top-navbar,
+  .no-print,
+  .no-print-col,
+  .ant-pagination {
+    display: none !important;
+  }
+
+  .main-layout-shell,
+  .content-shell,
+  .viewport-content-panel {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  .assessments-page-root {
+    padding: 0 !important;
+
+    .print-official-header {
+      display: block !important;
+      margin-bottom: 14px;
+
+      .print-brand-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 3px solid #d9232a;
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+      }
+
+      .print-brand-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+
+        .print-logo {
+          width: 56px;
+          height: 56px;
+          object-fit: contain;
+        }
+
+        h2 {
+          margin: 0;
+          color: #0a2240;
+          font-size: 18px;
+          font-weight: 800;
+        }
+
+        .print-motto {
+          margin: 2px 0;
+          font-size: 11px;
+          color: #475569;
+
+          span {
+            color: #d9232a;
+            font-weight: 700;
+          }
+        }
+
+        .print-sheet-sub {
+          margin: 0;
+          font-size: 10px;
+          letter-spacing: 1px;
+          color: #0a2240;
+          font-weight: 700;
+        }
+      }
+
+      .print-brand-right {
+        text-align: right;
+
+        h2 {
+          margin: 0;
+          color: #0a2240;
+          font-size: 18px;
+          font-weight: 800;
+        }
+
+        p {
+          margin: 4px 0 0;
+          font-size: 11px;
+          color: #475569;
+
+          strong {
+            color: #d9232a;
+          }
+        }
+      }
+
+      .print-meta-strip {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 11px;
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        padding: 6px 12px;
+      }
+    }
+
+    .print-signature-strip {
+      display: flex !important;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 24px;
+      font-size: 11px;
+      color: #0f172a;
+    }
+  }
+}

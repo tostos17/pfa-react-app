@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Avatar, Tag, Row, Col, Typography, Spin, Timeline, Calendar, Alert, Descriptions, Empty } from 'antd';
+import { Card, Avatar, Tag, Row, Col, Typography, Spin, Timeline, Calendar, Alert, Descriptions, Empty, Space } from 'antd';
 import { UserOutlined, CalendarOutlined, TrophyOutlined, InfoCircleOutlined, DashboardOutlined } from '@ant-design/icons';
 import { apiClient } from '../../config/axios';
 import { LogoutButton } from '../auth/LogoutButton';
+import { getCentreTagColor } from '../../context/CentreContext';
+import { PortalAssessmentsPanel } from '../assessments/PortalAssessmentsPanel';
 import './PlayerDashboard.scss';
 
 const { Title, Text, Paragraph } = Typography;
@@ -41,7 +43,7 @@ export const PlayerDashboard: React.FC = () => {
         );
     }
 
-    const { player, upcomingTrainings, upcomingMatches } = data;
+    const { player, upcomingTrainings, upcomingMatches, assessments = [] } = data;
     const profile = player.profile || {};
 
     return (
@@ -64,7 +66,7 @@ export const PlayerDashboard: React.FC = () => {
                                     </Tag>
                                 </div>
                                 <Text style={{ color: '#a0a0a0', fontSize: '15px', display: 'block', marginTop: '6px' }}>
-                                    PFA Squad Member • {profile.category || 'General'} Squad
+                                    PFA Squad Member • {profile.category || 'General'} Squad{player.centreName ? ` • ${player.centreName}` : ''}
                                 </Text>
                             </div>
                             <LogoutButton className="portal-logout-btn" danger={false} />
@@ -78,6 +80,11 @@ export const PlayerDashboard: React.FC = () => {
                 <Col xs={24} lg={10}>
                     <Card title={<span><DashboardOutlined /> Athlete Biometrics & Credentials</span>} className="portal-premium-card">
                         <Descriptions column={1} bordered size="small">
+                            <Descriptions.Item label="Training Centre">
+                                {player.centreName ? (
+                                    <Tag color={getCentreTagColor(player.centreCode || player.centreName)}>{player.centreName}</Tag>
+                                ) : '—'}
+                            </Descriptions.Item>
                             <Descriptions.Item label="Squad Number">
                                 <Tag color="black" style={{ fontWeight: 'bold' }}>#{profile.preferredJerseyNumber || '—'}</Tag>
                             </Descriptions.Item>
@@ -124,10 +131,13 @@ export const PlayerDashboard: React.FC = () => {
                         ) : (
                             <Timeline mode="left">
                                 {upcomingTrainings.map((t: any) => (
-                                    <Timeline.Item key={t.id} label={`${t.date}`} color="blue">
-                                        <Text strong>{t.theme}</Text>
+                                    <Timeline.Item key={t.id} label={`${t.date}`} color={t.scope === 'ALL_CENTRES' ? 'purple' : 'blue'}>
+                                        <Space size={6} wrap>
+                                            <Text strong>{t.theme}</Text>
+                                            {t.scope === 'ALL_CENTRES' && <Tag color="purple">All Centres (Special)</Tag>}
+                                        </Space>
                                         <div style={{ fontSize: '12px', color: '#8c8c8c' }}>
-                                            Time: {t.startTime} - {t.endTime}
+                                            Time: {t.startTime} - {t.endTime}{t.venue ? ` | Venue: ${t.venue}` : ''}
                                         </div>
                                     </Timeline.Item>
                                 ))}
@@ -152,6 +162,15 @@ export const PlayerDashboard: React.FC = () => {
                             </Timeline>
                         )}
                     </Card>
+                </Col>
+
+                {/* Full-Width Technical Assessment Scores Section */}
+                <Col xs={24}>
+                    <PortalAssessmentsPanel
+                        assessments={assessments}
+                        title="My Technical Assessment Records"
+                        emptyDescription="Your coaches have not recorded any technical assessment scores yet."
+                    />
                 </Col>
             </Row>
         </div>

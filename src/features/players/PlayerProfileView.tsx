@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, Row, Col, Avatar, Typography, Tag, Tabs, Descriptions, Button, Skeleton, Space, message, Divider, Statistic, Table } from 'antd';
-import { ArrowLeftOutlined, UserOutlined, PhoneOutlined, HeartOutlined, TrophyOutlined, CalendarOutlined, StarOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, UserOutlined, PhoneOutlined, HeartOutlined, TrophyOutlined, CalendarOutlined, StarOutlined, BankOutlined } from '@ant-design/icons';
 import { apiClient } from '../../config/axios';
+import { getCentreTagColor } from '../../context/CentreContext';
 import './PlayerProfileView.scss';
 
 const { Title, Text } = Typography;
@@ -20,6 +21,9 @@ interface PlayerProfile {
     age: string;
     parentPhone: string;
     category: string | null;
+    centreId?: number | null;
+    centreCode?: string | null;
+    centreName?: string | null;
 }
 
 interface PlayerCapDetail {
@@ -53,6 +57,8 @@ export const PlayerProfileView: React.FC = () => {
     const [loading, setLoading] = useState<boolean>(true);
     const [stats, setStats] = useState<PlayerStats | null>(null);
     const [statsLoading, setStatsLoading] = useState<boolean>(true);
+    const [assessments, setAssessments] = useState<any[]>([]);
+    const [assessmentsLoading, setAssessmentsLoading] = useState<boolean>(true);
 
     useEffect(() => {
         const fetchPlayerProfileAndStats = async () => {
@@ -112,6 +118,17 @@ export const PlayerProfileView: React.FC = () => {
             } finally {
                 setStatsLoading(false);
             }
+
+            try {
+                const assessRes = await apiClient.get(`/assessments/player/${playerId}`);
+                if (assessRes.data?.success && Array.isArray(assessRes.data?.body)) {
+                    setAssessments(assessRes.data.body);
+                }
+            } catch {
+                setAssessments([]);
+            } finally {
+                setAssessmentsLoading(false);
+            }
         };
 
         if (playerId) fetchPlayerProfileAndStats();
@@ -161,6 +178,17 @@ export const PlayerProfileView: React.FC = () => {
                         <Divider style={{ margin: '16px 0' }} />
 
                         <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                            {player.centreName && (
+                                <div className="meta-item">
+                                    <BankOutlined className="meta-icon" />
+                                    <div>
+                                        <div className="meta-label">Training Centre</div>
+                                        <Tag color={getCentreTagColor(player.centreCode || player.centreName)} style={{ marginTop: 2 }}>
+                                            {player.centreName}
+                                        </Tag>
+                                    </div>
+                                </div>
+                            )}
                             <div className="meta-item">
                                 <TrophyOutlined className="meta-icon" />
                                 <div>
@@ -319,6 +347,50 @@ export const PlayerProfileView: React.FC = () => {
                                             <HeartOutlined style={{ fontSize: '36px', color: '#bfbfbf', marginBottom: '12px' }} />
                                             <Text type="secondary">Failed to load performance metrics.</Text>
                                         </div>
+                                    )}
+                                </div>
+                            </Tabs.TabPane>
+
+                            <Tabs.TabPane tab={`Assessment History (${assessments.length})`} key="3">
+                                <div className="tab-pane-content">
+                                    {assessmentsLoading ? (
+                                        <Skeleton active paragraph={{ rows: 4 }} />
+                                    ) : (
+                                        <Table
+                                            size="small"
+                                            dataSource={assessments}
+                                            rowKey="id"
+                                            pagination={{ pageSize: 6 }}
+                                            scroll={{ x: 'max-content' }}
+                                            locale={{ emptyText: 'No technical assessment scores recorded yet.' }}
+                                            columns={[
+                                                {
+                                                    title: 'Term / Date',
+                                                    key: 'term',
+                                                    render: (_: any, r: any) => (
+                                                        <Space direction="vertical" size={0}>
+                                                            <Text strong style={{ fontSize: 12 }}>{r.sessionName} • {r.termName}</Text>
+                                                            <Text type="secondary" style={{ fontSize: 11 }}>{r.assessmentDate}</Text>
+                                                        </Space>
+                                                    )
+                                                },
+                                                { title: 'Technique', dataIndex: 'techniqueAvg', align: 'center', render: (v: number) => <Tag color="blue">{v}/5</Tag> },
+                                                { title: 'Insight', dataIndex: 'insightAvg', align: 'center', render: (v: number) => <Tag color="geekblue">{v}/5</Tag> },
+                                                { title: 'Speed', dataIndex: 'speedAvg', align: 'center', render: (v: number) => <Tag color="red">{v}/5</Tag> },
+                                                { title: 'Total', dataIndex: 'totalScore', align: 'center', render: (v: number) => <Text strong>{v}/35</Text> },
+                                                {
+                                                    title: 'Rating',
+                                                    dataIndex: 'performanceBand',
+                                                    align: 'center',
+                                                    render: (b: string) => (
+                                                        <Tag color={b === 'Outstanding' ? 'green' : b === 'Proficient' ? 'cyan' : b === 'Competent' ? 'blue' : 'orange'}>
+                                                            {b}
+                                                        </Tag>
+                                                    )
+                                                },
+                                                { title: 'Assessor', dataIndex: 'assessorName' }
+                                            ]}
+                                        />
                                     )}
                                 </div>
                             </Tabs.TabPane>

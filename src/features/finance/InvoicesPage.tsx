@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Table, Card, Tag, Select, Button, Space, Typography, message, Modal, Form, Input, InputNumber } from 'antd';
-import { PlusOutlined, FileTextOutlined, HistoryOutlined } from '@ant-design/icons';
+import { Table, Card, Tag, Select, Button, Space, Typography, message, Modal, Form, Input, InputNumber, Radio, Alert } from 'antd';
+import { PlusOutlined, FileTextOutlined, HistoryOutlined, BankOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { apiClient } from '../../config/axios';
+import { useCentre, getCentreTagColor } from '../../context/CentreContext';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -12,7 +13,13 @@ interface InvoiceResponse {
   accountId?: number;
   playerId: string;
   playerName: string;
+  centreId?: number | null;
+  centreCode?: string | null;
+  centreName?: string | null;
   termDisplayName: string;
+  grossAmount?: number;
+  discountPercent?: number;
+  discountAmount?: number;
   totalAmount: number;
   amountDue: number;
   category: string;
@@ -22,9 +29,14 @@ interface InvoiceResponse {
 }
 
 interface LedgerEntry {
-  accountId: number;
+  accountId: string | number;
   playerName: string;
   category: string;
+  centreId?: number | null;
+  centreCode?: string | null;
+  centreName?: string | null;
+  discounted?: boolean;
+  percentDiscount?: number;
   broughtForward: number;
   termTuition: number;
   nonFeeCharges: number;
@@ -52,6 +64,7 @@ interface SessionResponseDto {
 }
 
 export const InvoicesPage: React.FC = () => {
+  const { centres, selectedCentreId, setSelectedCentreId } = useCentre();
   const [invoices, setInvoices] = useState<InvoiceResponse[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   
@@ -67,12 +80,40 @@ export const InvoicesPage: React.FC = () => {
 
   // Modal controls
   const [isModalVisible, setIsModalVisible] = useState<boolean>(false);
+  const [invoiceTargetMode, setInvoiceTargetMode] = useState<'SINGLE' | 'BATCH'>('SINGLE');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [form] = Form.useForm();
 
+  const watchedAccountId = Form.useWatch('accountId', form);
+  const watchedItemType = Form.useWatch('itemType', form);
+  const watchedAmount = Form.useWatch('amount', form);
+
+  const selectedLedgerAccount = useMemo(
+    () => ledgerAccounts.find((a) => String(a.accountId) === String(watchedAccountId)) || null,
+    [ledgerAccounts, watchedAccountId]
+  );
+
+  const discountPreview = useMemo(() => {
+    if (
+      invoiceTargetMode !== 'SINGLE' ||
+      watchedItemType !== 'TUITION' ||
+      !selectedLedgerAccount ||
+      !selectedLedgerAccount.discounted ||
+      !selectedLedgerAccount.percentDiscount ||
+      Number(selectedLedgerAccount.percentDiscount) <= 0
+    ) {
+      return null;
+    }
+    const pct = Number(selectedLedgerAccount.percentDiscount);
+    const gross = Number(watchedAmount || 0);
+    const discountAmt = Math.round(((gross * pct) / 100) * 100) / 100;
+    const net = Math.max(0, Math.round((gross - discountAmt) * 100) / 100);
+    return { pct, gross, discountAmt, net };
+  }, [invoiceTargetMode, watchedItemType, selectedLedgerAccount, watchedAmount]);
+
   // Payment modal controls
   const [isPaymentModalVisible, setIsPaymentModalVisible] = useState<boolean>(false);
-  const [selectedAccountId, setSelectedAccountId] = useState<number | null>(null);
+  const [selectedAccountId, setSelectedAccountId] = useState<string | number | null>(null);
   const [unpaidInvoices, setUnpaidInvoices] = useState<InvoiceResponse[]>([]);
   const [loadingUnpaidInvoices, setLoadingUnpaidInvoices] = useState<boolean>(false);
   const [postingPayment, setPostingPayment] = useState<boolean>(false);
@@ -103,7 +144,7 @@ export const InvoicesPage: React.FC = () => {
     }
   };
 
-  const handleAccountChange = async (accId: number | null) => {
+  const handleAccountChange = async (accId: string | number | null) => {
     setSelectedAccountId(accId);
     setUnpaidInvoices([]);
     paymentForm.setFieldsValue({ invoiceIds: [], amountPaid: null });
@@ -189,14 +230,15 @@ export const InvoicesPage: React.FC = () => {
   };
 
   // 2. Consume multi-parameter filters directly within our fetch pipeline
-  const fetchInvoices = async (status: string, session: string, term: string) => {
+  const fetchInvoices = async (status: string, session: string, term: string, centreId: number | null = selectedCentreId) => {
     setLoading(true);
     try {
       const response = await apiClient.get('/finance/invoices', {
         params: {
           ...(status && { status }),
           ...(session && { session }),
-          ...(term && { term })
+          ...(term && { term }),
+          ...(centreId && { centreId })
         }
       });
 
@@ -215,8 +257,8 @@ export const InvoicesPage: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchInvoices(statusFilter, sessionFilter, termFilter);
-  }, [statusFilter, sessionFilter, termFilter]);
+    fetchInvoices(statusFilter, sessionFilter, termFilter, selectedCentreId);
+  }, [statusFilter, sessionFilter, termFilter, selectedCentreId]);
 
   useEffect(() => {
     fetchCalendarData();
@@ -239,8 +281,10 @@ export const InvoicesPage: React.FC = () => {
   const handleCreateInvoice = async (values: any) => {
     setSubmitting(true);
     try {
+      const isBatch = invoiceTargetMode === 'BATCH';
       const payload = {
-        accountId: values.accountId ? String(values.accountId) : null,
+        accountId: !isBatch && values.accountId ? String(values.accountId) : null,
+        centreId: isBatch && values.batchCentreId && values.batchCentreId !== 'ALL' ? Number(values.batchCentreId) : undefined,
         amount: values.amount,
         itemType: values.itemType,
         description: values.description
@@ -249,10 +293,11 @@ export const InvoicesPage: React.FC = () => {
       const response = await apiClient.post('/finance/invoices', payload);
 
       if (response.data && response.data.success) {
-        message.success('Invoice issued successfully.');
+        message.success(isBatch ? 'Batch invoices issued successfully.' : 'Invoice issued successfully.');
         setIsModalVisible(false);
+        setInvoiceTargetMode('SINGLE');
         form.resetFields();
-        fetchInvoices(statusFilter, sessionFilter, termFilter);
+        fetchInvoices(statusFilter, sessionFilter, termFilter, selectedCentreId);
       } else {
         throw new Error(response.data?.message || 'Invoice publishing validation rejection.');
       }
@@ -277,7 +322,14 @@ export const InvoicesPage: React.FC = () => {
       render: (text) => <Text strong className="capitalize-text">{text}</Text>
     },
     {
-      title: 'Academic Term',
+      title: 'Centre',
+      dataIndex: 'centreName',
+      key: 'centreName',
+      render: (name: string | null, rec) =>
+        name ? <Tag color={getCentreTagColor(rec.centreCode || name)} icon={<BankOutlined />}>{name}</Tag> : <Text type="secondary">—</Text>
+    },
+    {
+      title: 'Session Phase',
       dataIndex: 'termDisplayName',
       key: 'termDisplayName',
     },
@@ -292,7 +344,25 @@ export const InvoicesPage: React.FC = () => {
       dataIndex: 'totalAmount',
       key: 'totalAmount',
       align: 'right',
-      render: (val) => `₦${val.toLocaleString(undefined, { minimumFractionDigits: 2 })}`
+      render: (val, record) => {
+        const hasDiscount = Number(record.discountPercent || 0) > 0;
+        if (!hasDiscount) {
+          return `₦${val.toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+        }
+        return (
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontWeight: 600 }}>₦{val.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+            <div style={{ fontSize: 11 }}>
+              <Text delete type="secondary" style={{ marginRight: 4 }}>
+                ₦{Number(record.grossAmount ?? val).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </Text>
+              <Tag color="green" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+                -{record.discountPercent}%
+              </Tag>
+            </div>
+          </div>
+        );
+      }
     },
     {
       title: 'Amount Due',
@@ -302,7 +372,7 @@ export const InvoicesPage: React.FC = () => {
       render: (val) => val === 0 ? (
         <Tag color="green">Settled</Tag>
       ) : (
-        <Tag color="red" style={{ fontWeight: 600 }}>₦${val.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Tag>
+        <Tag color="red" style={{ fontWeight: 600 }}>₦{val.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Tag>
       )
     },
     {
@@ -373,6 +443,20 @@ export const InvoicesPage: React.FC = () => {
         {/* Dynamic Multi-Parameter Filtering Operations Panel */}
         <div style={{ marginBottom: '24px', display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
           <Space direction="vertical" size={2}>
+            <Text type="secondary" style={{ fontSize: '12px' }}>Training Centre</Text>
+            <Select
+              value={selectedCentreId === null ? 'ALL' : selectedCentreId}
+              style={{ width: 180 }}
+              onChange={(val) => setSelectedCentreId(val === 'ALL' ? null : Number(val))}
+            >
+              <Option value="ALL">All Centres</Option>
+              {centres.map(c => (
+                <Option key={c.id} value={c.id}>{c.name}</Option>
+              ))}
+            </Select>
+          </Space>
+
+          <Space direction="vertical" size={2}>
             <Text type="secondary" style={{ fontSize: '12px' }}>Status Context</Text>
             <Select
               value={statusFilter}
@@ -402,17 +486,17 @@ export const InvoicesPage: React.FC = () => {
           </Space>
 
           <Space direction="vertical" size={2}>
-            <Text type="secondary" style={{ fontSize: '12px' }}>Session Term</Text>
+            <Text type="secondary" style={{ fontSize: '12px' }}>Progression Phase</Text>
             <Select
               value={termFilter}
-              style={{ width: 180 }}
+              style={{ width: 190 }}
               onChange={setTermFilter}
               disabled={!sessionFilter}
-              placeholder="Choose Term"
+              placeholder="Choose Phase"
             >
-              <Option value="">All Terms</Option>
+              <Option value="">All Phases</Option>
               {availableTerms.map(t => (
-                <Option key={t.id} value={t.name}>{t.name} TERM</Option>
+                <Option key={t.id} value={t.name}>{t.name}</Option>
               ))}
             </Select>
           </Space>
@@ -438,38 +522,65 @@ export const InvoicesPage: React.FC = () => {
         destroyOnClose
       >
         <Form form={form} layout="vertical" onFinish={handleCreateInvoice} style={{ marginTop: '16px' }}>
-          <Form.Item 
-            name="accountId" 
-            label="Select Athlete Target Account"
-            rules={[{ required: true, message: 'Please select a target account' }]}
-          >
-            <Select 
-              showSearch 
-              loading={loadingAccounts} 
-              placeholder="Choose player ledger profile" 
-              allowClear
-              filterOption={(input, option) => {
-                if (!option) return false;
-                // Safely extract the visible string content or custom data attributes from the option
-                const childrenText = String(option.children || '').toLowerCase();
-                const valueText = String(option.value || '').toLowerCase();
-                const searchInput = input.toLowerCase();
-                
-                return childrenText.includes(searchInput) || valueText.includes(searchInput);
-              }}
+          <Form.Item label="Billing Scope">
+            <Radio.Group
+              value={invoiceTargetMode}
+              onChange={(e) => setInvoiceTargetMode(e.target.value)}
+              buttonStyle="solid"
+              style={{ width: '100%' }}
             >
-              {ledgerAccounts.map(item => (
-                <Option key={item.accountId} value={item.accountId}>
-                  {item.playerName} ({item.category})
-                </Option>
-              ))}
-            </Select>
+              <Radio.Button value="SINGLE" style={{ width: '50%', textAlign: 'center' }}>Single Athlete</Radio.Button>
+              <Radio.Button value="BATCH" style={{ width: '50%', textAlign: 'center' }}>Batch (Centre / All)</Radio.Button>
+            </Radio.Group>
           </Form.Item>
+
+          {invoiceTargetMode === 'SINGLE' ? (
+            <Form.Item 
+              name="accountId" 
+              label="Select Athlete Target Account"
+              rules={[{ required: true, message: 'Please select a target account' }]}
+            >
+              <Select 
+                showSearch 
+                loading={loadingAccounts} 
+                placeholder="Choose player ledger profile" 
+                allowClear
+                filterOption={(input, option) => {
+                  if (!option) return false;
+                  const childrenText = String(option.children || '').toLowerCase();
+                  const valueText = String(option.value || '').toLowerCase();
+                  const searchInput = input.toLowerCase();
+                  return childrenText.includes(searchInput) || valueText.includes(searchInput);
+                }}
+              >
+                {ledgerAccounts.map(item => (
+                  <Option key={item.accountId} value={item.accountId}>
+                    {item.playerName} ({item.category}{item.centreName ? ` • ${item.centreName}` : ''}{item.discounted && Number(item.percentDiscount) > 0 ? ` • ${item.percentDiscount}% off` : ''})
+                  </Option>
+                ))}
+              </Select>
+            </Form.Item>
+          ) : (
+            <Form.Item
+              name="batchCentreId"
+              label="Target Centre for Batch Invoicing"
+              initialValue={selectedCentreId || 'ALL'}
+              rules={[{ required: true, message: 'Please choose a centre scope' }]}
+            >
+              <Select>
+                <Option value="ALL">All Centres (All Active Athletes)</Option>
+                {centres.map((c) => (
+                  <Option key={c.id} value={c.id}>{c.name} Only</Option>
+                ))}
+              </Select>
+            </Form.Item>
+          )}
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
             <Form.Item name="itemType" label="Charge Item Category" rules={[{ required: true }]}>
               <Select placeholder="Select item type">
                 <Option value="TUITION">Tuition Fee Allocation</Option>
+                <Option value="CAMPING">Camping / General Program Fee</Option>
                 <Option value="JERSEY">Official Matchday Jersey Kit</Option>
                 <Option value="REGISTRATION">New Registration Assessment Fee</Option>
                 <Option value="TOURNAMENT">League/Tournament Entry Pass</Option>
@@ -486,6 +597,36 @@ export const InvoicesPage: React.FC = () => {
               />
             </Form.Item>
           </div>
+
+          {discountPreview && (
+            <Alert
+              type="success"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={
+                discountPreview.gross > 0 ? (
+                  <span>
+                    <strong>{discountPreview.pct}% tuition discount</strong> will be applied automatically:
+                    {' '}−₦{discountPreview.discountAmt.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    {' '}→ <strong>Net invoice: ₦{discountPreview.net.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+                  </span>
+                ) : (
+                  <span>
+                    <strong>{discountPreview.pct}% tuition discount</strong> is active on this account and will be applied automatically.
+                  </span>
+                )
+              }
+            />
+          )}
+
+          {invoiceTargetMode === 'BATCH' && watchedItemType === 'TUITION' && (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message="Per-athlete tuition discounts configured on discounted accounts will be applied automatically."
+            />
+          )}
 
           <Form.Item name="description" label="Statement Description / Specifications" rules={[{ required: true }]}>
             <Input.TextArea rows={3} placeholder="Provide details..." />
@@ -529,8 +670,8 @@ export const InvoicesPage: React.FC = () => {
               }}
             >
               {ledgerAccounts.map(item => (
-                <Option key={item.accountId} value={item.accountId} label={item.playerName}>
-                  {item.playerName} ({item.category})
+                <Option key={item.accountId} value={item.accountId} label={`${item.playerName}${item.centreName ? ` (${item.centreName})` : ''}`}>
+                  {item.playerName} ({item.category}{item.centreName ? ` • ${item.centreName}` : ''})
                 </Option>
               ))}
             </Select>

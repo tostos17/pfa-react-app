@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Button, Card, Row, Col, Tag, Modal, Form, Input, DatePicker, Typography, Space, Popconfirm, Divider, message } from 'antd';
+import { Table, Button, Card, Row, Col, Tag, Modal, Form, Input, DatePicker, Typography, Space, Popconfirm, Divider, Alert, message } from 'antd';
 import { CalendarOutlined, PlusOutlined, CheckCircleOutlined, StarFilled, AlertOutlined, LockOutlined, PlayCircleOutlined, EyeOutlined, PoweroffOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
@@ -31,12 +31,12 @@ export const AcademicCalendar: React.FC = () => {
           endDate: values.termDates[1].format('YYYY-MM-DD')
         }
       });
-      message.success('Term duration window adjusted securely.');
+      message.success('Phase duration window adjusted securely.');
       setDateModalOpen(false);
       dateForm.resetFields();
       fetchCalendarData();
     } catch (error) {
-      message.error('Failed to configure target term execution deadlines.');
+      message.error('Failed to configure target phase dates.');
     }
   };
 
@@ -48,6 +48,10 @@ export const AcademicCalendar: React.FC = () => {
 
       if (Array.isArray(sessionList)) {
         setSessions(sessionList);
+        setSelectedSession((prev) => {
+          if (!prev) return sessionList.find((s) => s.isActive) || sessionList[0] || null;
+          return sessionList.find((s) => s.id === prev.id) || sessionList[0] || null;
+        });
       } else {
         console.error("Payload structure does not contain an iterable collection array:", response.data);
         setSessions([]);
@@ -64,24 +68,24 @@ export const AcademicCalendar: React.FC = () => {
     fetchCalendarData();
   }, []);
 
-  // --- TERM CONTROL ACTIONS ---
+  // --- PHASE CONTROL ACTIONS ---
   const handleStartTerm = async (termId: number) => {
     try {
       await apiClient.post(`/admin/calendar/terms/${termId}/start`);
-      message.success('Term has been declared active.');
+      message.success('Progression phase has been declared active.');
       fetchCalendarData();
     } catch (error) {
-      message.error('Failed to change term state framework.');
+      message.error('Failed to activate progression phase.');
     }
   };
 
   const handleStopTerm = async (termId: number) => {
     try {
       await apiClient.post(`/admin/calendar/terms/${termId}/stop`);
-      message.success('Term window successfully closed.');
+      message.success('Progression phase window successfully closed.');
       fetchCalendarData();
     } catch (error) {
-      message.error('Failed to stop term operational window.');
+      message.error('Failed to close progression phase window.');
     }
   };
 
@@ -116,7 +120,7 @@ export const AcademicCalendar: React.FC = () => {
           activities: values.activities || ''
         },
       });
-      message.success('Session initialized with three sequential terms.');
+      message.success('Session initialized with Foundation, Development, and Championship Phases.');
       setSessionModalOpen(false);
       form.resetFields();
       fetchCalendarData();
@@ -193,8 +197,8 @@ export const AcademicCalendar: React.FC = () => {
     <div className="academic-calendar-container">
       <div className="page-header" style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ fontSize: 'calc(1.1rem + 1vw)', margin: '0 0 4px 0' }}>Academic Calendar Control Panel</h1>
-          <p style={{ color: '#8c8c8c', margin: 0, fontSize: '13px' }}>Manage ongoing operational session structures and track term closures safely.</p>
+          <h1 style={{ fontSize: 'calc(1.1rem + 1vw)', margin: '0 0 4px 0' }}>Academy Session &amp; Phase Management</h1>
+          <p style={{ color: '#8c8c8c', margin: 0, fontSize: '13px' }}>Manage yearly sessions and their three progression phases (Foundation, Development, and Championship).</p>
         </div>
         <Button type="primary" icon={<PlusOutlined />} size="large" onClick={() => setSessionModalOpen(true)}>
           Initialize New Session
@@ -247,20 +251,27 @@ export const AcademicCalendar: React.FC = () => {
               </table>
 
               <Divider orientation={"left" as unknown as any} style={{ marginTop: 0 }}>
-                <Text strong style={{ fontSize: '13px' }}>Corresponding Term Matrices</Text>
+                <Text strong style={{ fontSize: '13px' }}>Player Progression Phases</Text>
               </Divider>
 
               {/* Added a robust vertical scrolling wrapper here */}
               <div className="terms-grid-layout" style={{ maxHeight: '380px', overflowY: 'auto', paddingRight: '8px' }}>
-                {selectedSession.terms && selectedSession.terms.map((term: any) => (
+                {selectedSession.terms && selectedSession.terms.map((term: any, idx: number) => {
+                  const phaseColor = idx === 0 ? 'blue' : idx === 1 ? 'geekblue' : 'gold';
+                  return (
                   <div key={term.id} className={`term-context-box ${term.isCurrentActive ? 'active-border' : ''}`} style={{ marginBottom: '12px' }}>
                     <div className="term-info">
-                      <Title level={5} style={{ margin: '0 0 4px 0' }}>{term.name} TERM</Title>
-                      <Text type="secondary" style={{ fontSize: '12px' }}>
-                        {term.startDate && term.endDate
-                          ? `${dayjs(term.startDate).format('MMM D, YYYY')} — ${dayjs(term.endDate).format('MMM D, YYYY')}`
-                          : 'Timeline windows configured upon term framework initialization.'}
-                      </Text>
+                      <Space size={8} align="center" style={{ marginBottom: 4 }}>
+                        <Tag color={phaseColor} style={{ margin: 0, fontWeight: 700 }}>Phase {idx + 1}</Tag>
+                        <Title level={5} style={{ margin: 0 }}>{term.name}</Title>
+                      </Space>
+                      <div>
+                        <Text type="secondary" style={{ fontSize: '12px' }}>
+                          {term.startDate && term.endDate
+                            ? `${dayjs(term.startDate).format('MMM D, YYYY')} — ${dayjs(term.endDate).format('MMM D, YYYY')}`
+                            : 'Configure the start and end dates for this progression phase.'}
+                        </Text>
+                      </div>
                     </div>
 
                     <div className="term-action" style={{ marginTop: '8px' }}>
@@ -270,26 +281,26 @@ export const AcademicCalendar: React.FC = () => {
                             LIVE NOW
                           </Tag>
                           <Popconfirm
-                            title="Deactivate and Stop Term operational window?"
-                            description="This locks processing variables until another timeline frame context is activated."
+                            title={`Stop ${term.name}?`}
+                            description="This closes the active phase window until another phase is launched."
                             onConfirm={() => handleStopTerm(term.id)}
-                            okText="Stop Term"
+                            okText="Stop Phase"
                             cancelText="Cancel"
                             okButtonProps={{ danger: true }}
                             icon={<LockOutlined style={{ color: 'red' }} />}
                           >
                             <Button type="primary" danger size="small" icon={<LockOutlined />}>
-                              Stop Term
+                              Stop Phase
                             </Button>
                           </Popconfirm>
                         </Space>
                       ) : (
                         <Space>
                           <Popconfirm
-                            title="Launch this Term operational window?"
-                            description="This sets this item as active. Ensure no conflicting frames remain active to prevent systemic mismatch trace exceptions."
+                            title={`Launch ${term.name}?`}
+                            description="This activates the phase and generates tuition invoices for all active athletes based on their centre's fee."
                             onConfirm={() => handleStartTerm(term.id)}
-                            okText="Launch Term"
+                            okText="Launch Phase"
                             cancelText="Dismiss"
                             disabled={!selectedSession.isActive}
                           >
@@ -298,9 +309,9 @@ export const AcademicCalendar: React.FC = () => {
                               size="small"
                               icon={<PlayCircleOutlined />}
                               disabled={!selectedSession.isActive}
-                              title={!selectedSession.isActive ? "Activate the Session framework first to trigger nested sub-terms." : ""}
+                              title={!selectedSession.isActive ? "Activate the Session first to launch progression phases." : ""}
                             >
-                              Launch Term
+                              Launch Phase
                             </Button>
                           </Popconfirm>
                           <Button
@@ -308,16 +319,24 @@ export const AcademicCalendar: React.FC = () => {
                             size="small"
                             onClick={() => {
                               setTargetTermId(term.id);
+                              if (term.startDate && term.endDate) {
+                                dateForm.setFieldsValue({
+                                  termDates: [dayjs(term.startDate), dayjs(term.endDate)]
+                                });
+                              } else {
+                                dateForm.resetFields();
+                              }
                               setDateModalOpen(true);
                             }}
                           >
-                            Configure Range
+                            Configure Dates
                           </Button>
                         </Space>
                       )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </Card>
           ) : (
@@ -332,34 +351,54 @@ export const AcademicCalendar: React.FC = () => {
       </Row>
 
       <Modal
-        title="Initialize New Academic/Sporting Session Framework"
+        title="Initialize New Academy Session"
         open={sessionModalOpen}
         onCancel={() => setSessionModalOpen(false)}
         onOk={() => form.submit()}
+        okText="Create Session"
         destroyOnClose
       >
         <Form form={form} layout="vertical" onFinish={onCreateSession} style={{ paddingTop: '12px' }}>
-          <Form.Item name="sessionName" label="Session Descriptor Label" rules={[{ required: true, message: 'Specify context title name.' }]}>
-            <Input placeholder="e.g., 2026/2027 Academic Frame" />
+          <Form.Item name="sessionName" label="Session Name" rules={[{ required: true, message: 'Specify the session name (e.g. 2026/2027).' }]}>
+            <Input placeholder="e.g., 2026/2027" />
           </Form.Item>
-          <Form.Item name="dateRange" label="Session Timeline Boundaries (Start — End)" rules={[{ required: true, message: 'Date span envelope constraints required.' }]}>
+          <Form.Item name="dateRange" label="Session Timeline (Start — End)" rules={[{ required: true, message: 'Start and end dates are required.' }]}>
             <RangePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="activities" label="Activity Context Specifications (Optional)">
-            <Input.TextArea rows={3} placeholder="Provide unique curriculum configuration metadata parameters here..." />
+          <Form.Item name="activities" label="Session Focus / Notes (Optional)">
+            <Input.TextArea rows={3} placeholder="Key academy objectives, tournaments, or camp highlights..." />
           </Form.Item>
+
+          <Alert
+            type="info"
+            showIcon
+            message="Automatic Progression Phases"
+            description={
+              <div style={{ marginTop: 4 }}>
+                <div style={{ marginBottom: 6 }}>
+                  Every session automatically initializes with three standardized phases (no manual naming required):
+                </div>
+                <Space wrap size={[6, 6]}>
+                  <Tag color="blue" style={{ fontWeight: 600 }}>1. Foundation Phase</Tag>
+                  <Tag color="geekblue" style={{ fontWeight: 600 }}>2. Development Phase</Tag>
+                  <Tag color="gold" style={{ fontWeight: 600 }}>3. Championship Phase</Tag>
+                </Space>
+              </div>
+            }
+          />
         </Form>
       </Modal>
 
       <Modal
-        title="Configure Operational Term Timeline Window"
+        title="Configure Progression Phase Dates"
         open={dateModalOpen}
         onCancel={() => setDateModalOpen(false)}
         onOk={() => dateForm.submit()}
+        okText="Save Dates"
         destroyOnClose
       >
         <Form form={dateForm} layout="vertical" onFinish={handleUpdateTermDates} style={{ paddingTop: '12px' }}>
-          <Form.Item name="termDates" label="Active Operating Range (Start — End)" rules={[{ required: true, message: 'Boundaries required.' }]}>
+          <Form.Item name="termDates" label="Phase Operating Range (Start — End)" rules={[{ required: true, message: 'Start and end dates are required.' }]}>
             <RangePicker style={{ width: '100%' }} />
           </Form.Item>
         </Form>

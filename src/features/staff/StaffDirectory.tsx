@@ -14,6 +14,7 @@ import { apiClient } from '../../config/axios';
 import { hasAnyRole } from '../../utils/authRoles';
 import { StaffFormDrawer } from './StaffFormDrawer';
 import { StaffDetailsModal } from './StaffDetailsModal';
+import { getCentreTagColor } from '../../context/CentreContext';
 import './StaffDirectory.scss';
 
 const { Title, Text } = Typography;
@@ -30,6 +31,9 @@ export interface StaffMember {
     employeeId: string;
     specialization: string | null;
     licenseLevel: string | null;
+    centreId?: number | null;
+    centreCode?: string | null;
+    centreName?: string | null;
     enabled: boolean;
     requirePasswordChange: boolean;
 }
@@ -228,6 +232,20 @@ export const StaffDirectory: React.FC<StaffDirectoryProps> = ({ openCreateOnLoad
                     )}
                 </Space>
             )
+        },
+        {
+            title: 'Access Scope / Centre',
+            key: 'centre',
+            render: (_, record) => {
+                if (record.role === 'COACH') {
+                    return record.centreName ? (
+                        <Tag color={getCentreTagColor(record.centreCode || record.centreName)}>{record.centreName}</Tag>
+                    ) : (
+                        <Tag color="default">Unassigned</Tag>
+                    );
+                }
+                return <Tag color="purple">All Centres</Tag>;
+            }
         },
         {
             title: 'Credentials & Specialization',
