@@ -69,6 +69,7 @@
 
 .content-shell {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -183,6 +184,7 @@
 
 .viewport-content-panel {
   flex: 1;
+  min-width: 0;
   padding: 24px;
   background: $bg-light-canvas;
   overflow-y: auto;

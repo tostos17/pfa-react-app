@@ -1,75 +1,541 @@
 .player-roster-view-wrapper {
   display: flex;
   flex-direction: column;
-  height: 100%;
   width: 100%;
-  padding: 4px;
+  min-width: 0;
+  gap: 20px;
   box-sizing: border-box;
 
-  .roster-view-header {
+  /* Hero Header Banner */
+  .roster-hero-banner {
+    background: linear-gradient(135deg, #0b1e3b 0%, #15315b 62%, #1d437a 100%);
+    border-radius: 16px;
+    padding: 24px 28px;
+    color: #ffffff;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 20px;
+    box-shadow: 0 10px 28px rgba(11, 30, 59, 0.14);
+    border-bottom: 3px solid #d4a017;
+  }
+
+  .roster-hero-copy {
+    max-width: 560px;
+  }
+
+  .roster-hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #facc15;
+    margin-bottom: 6px;
+  }
+
+  .roster-hero-title {
+    margin: 0 0 4px 0 !important;
+    color: #ffffff !important;
+    font-size: 24px !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+  }
+
+  .roster-hero-subtitle {
+    color: rgba(226, 232, 240, 0.85);
+    font-size: 13.5px;
+    display: block;
+  }
+
+  .roster-hero-right {
+    display: flex;
+    align-items: center;
     flex-wrap: wrap;
     gap: 16px;
   }
 
-  .roster-filter-card {
-    background: #fdfdfd;
-    border: 1px solid #f0f0f0;
-    border-radius: 8px;
-    margin-bottom: 20px;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+  .roster-kpi-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
-  .roster-table-scroll-container {
-    flex: 1 1 auto;
-    min-height: 0;
+  .kpi-chip {
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    padding: 8px 14px;
+    min-width: 100px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    backdrop-filter: blur(6px);
+  }
+
+  .kpi-label {
+    font-size: 11px;
+    color: rgba(203, 213, 225, 0.85);
+    font-weight: 500;
+  }
+
+  .kpi-value {
+    font-size: 17px;
+    font-weight: 700;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  .kpi-active {
+    color: #4ade80;
+  }
+
+  .kpi-scope {
+    font-size: 13.5px;
+    color: #fde68a;
+  }
+
+  .add-athlete-cta {
+    background: #c8102e;
+    border-color: #c8102e;
+    font-weight: 600;
+    border-radius: 10px;
+    height: 44px;
+    padding: 0 20px;
+    box-shadow: 0 6px 16px rgba(200, 16, 46, 0.32);
+
+    &:hover,
+    &:focus {
+      background: #a90d27 !important;
+      border-color: #a90d27 !important;
+    }
+  }
+
+  /* Filter Toolbar Card */
+  .roster-filter-card {
     background: #ffffff;
-    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+
+    .ant-card-body {
+      padding: 16px 20px;
+    }
+  }
+
+  .roster-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .toolbar-search {
+    flex: 1 1 280px;
+    min-width: 220px;
+  }
+
+  .toolbar-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .toolbar-select {
+    min-width: 165px;
+  }
+
+  .toolbar-status-select {
+    min-width: 145px;
+  }
+
+  /* Table Surface */
+  .roster-table-surface {
+    width: 100%;
+    min-width: 0;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
     overflow: hidden;
 
     .ant-table-wrapper {
       width: 100%;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
     }
 
     .ant-table {
-      min-width: 900px;
-      width: 100%;
+      background: #ffffff;
     }
 
-    .ant-table-body {
-      overflow-x: auto;
-      overflow-y: hidden;
+    .ant-table-thead > tr > th {
+      background: #f8fafc !important;
+      color: #475569 !important;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      padding: 14px 16px;
+      border-bottom: 1px solid #e2e8f0;
+    }
 
-      &::-webkit-scrollbar {
-        width: 6px;
-        height: 6px;
-      }
-      &::-webkit-scrollbar-track {
-        background: #f1f1f1;
-        border-radius: 4px;
-      }
-      &::-webkit-scrollbar-thumb {
-        background: #d9d9d9;
-        border-radius: 4px;
-        &:hover {
-          background: #bfbfbf;
-        }
-      }
+    .ant-table-tbody > tr > td {
+      padding: 14px 16px;
+      vertical-align: middle;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .ant-table-tbody > tr:hover > td {
+      background: #f8fbff !important;
+    }
+
+    .ant-table-pagination.ant-pagination {
+      margin: 16px 20px !important;
     }
   }
 
-  .biometric-text-stack {
-    font-size: 13px;
-    line-height: 1.4;
+  /* Athlete Identity Cell */
+  .athlete-identity-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 220px;
   }
 
   .roster-avatar-frame {
-    border: 2px solid #f0f2f5;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    border: 2px solid #e2e8f0;
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+    background: #0b1e3b;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+
+    &:hover {
+      transform: scale(1.04);
+      border-color: #1d4ed8;
+    }
+  }
+
+  .athlete-identity-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .athlete-name-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .athlete-name-link {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #0f172a;
+    cursor: pointer;
+    line-height: 1.3;
+    transition: color 0.15s ease;
+
+    &:hover {
+      color: #1d4ed8;
+    }
+  }
+
+  .jersey-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #0b1e3b;
+    color: #fde68a;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    line-height: 1.5;
+  }
+
+  .athlete-submeta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12px;
+    color: #64748b;
+  }
+
+  .meta-dot {
+    color: #cbd5e1;
+  }
+
+  /* Role & Centre Pills */
+  .role-stack-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+
+  .position-pill {
+    margin: 0;
+    font-weight: 600;
+    font-size: 11.5px;
+    border-radius: 6px;
+    padding: 1px 8px;
+  }
+
+  .compact-pill {
+    margin: 0;
+    font-size: 11px;
+    border-radius: 6px;
+    line-height: 1.5;
+  }
+
+  .centre-pill {
+    margin: 0;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 12px;
+    padding: 2px 10px;
+    white-space: nowrap;
+  }
+
+  /* Physical Profile Cell */
+  .physical-profile-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .biometric-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e293b;
+  }
+
+  .foot-line {
+    display: flex;
+    align-items: center;
+  }
+
+  /* Status Pill */
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-weight: 600;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* Action Cluster */
+  .roster-action-cluster {
+    justify-content: flex-end;
+  }
+
+  .roster-action-btn {
+    border-radius: 8px;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #475569;
+    transition: background 0.15s ease, color 0.15s ease;
+
+    &.view-btn:hover {
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+
+    &.edit-btn:hover {
+      background: #f0fdf4;
+      color: #15803d;
+    }
+
+    &.status-btn:hover {
+      background: #fffbeb;
+      color: #b45309;
+    }
+
+    &.transfer-btn:hover {
+      background: #f5f3ff;
+      color: #6d28d9;
+    }
+  }
+
+  /* Card Grid View */
+  .roster-cards-surface {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .roster-cards-loading {
+    text-align: center;
+    padding: 72px 0;
+    background: #ffffff;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+  }
+
+  .roster-empty-card {
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+  }
+
+  .athlete-profile-card {
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    height: 100%;
+
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px rgba(11, 30, 59, 0.09);
+      border-color: #cbd5e1;
+    }
+
+    .ant-card-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      height: 100%;
+    }
+  }
+
+  .athlete-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .athlete-card-identity {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .athlete-card-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .athlete-card-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.25;
+    cursor: pointer;
+
+    &:hover {
+      color: #1d4ed8;
+    }
+  }
+
+  .athlete-card-tags {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .athlete-card-centre-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .athlete-card-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    background: #f8fafc;
+    border: 1px solid #f1f5f9;
+    border-radius: 10px;
+    padding: 10px;
+  }
+
+  .metric-box {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .metric-label {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    font-weight: 600;
+  }
+
+  .metric-val {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .athlete-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 10px;
+    border-top: 1px solid #f1f5f9;
+    margin-top: auto;
+  }
+
+  .roster-cards-pagination {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 20px;
+  }
+
+  @media (max-width: 768px) {
+    .roster-hero-banner {
+      padding: 20px;
+    }
+
+    .toolbar-select,
+    .toolbar-status-select {
+      flex: 1 1 140px;
+    }
+
+    .athlete-card-metrics {
+      grid-template-columns: repeat(2, 1fr);
+    }
   }
 }
