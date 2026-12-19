@@ -23,6 +23,7 @@ import { StaffDirectory } from './features/staff/StaffDirectory';
 import { ParentOnboardingPage } from './features/onboarding/ParentOnboardingPage';
 import { CentresManagement } from './features/settings/CentresManagement';
 import { AssessmentManagement } from './features/assessments/AssessmentManagement';
+import { TermlyRankingsPage } from './features/rankings/TermlyRankingsPage';
 
 const UnauthorizedView = () => (
   <div style={{ padding: 50, textAlign: 'center' }}>
@@ -138,6 +139,10 @@ const router = createBrowserRouter([
               {
                 path: '/matches/dashboard', 
                 element: <MatchManagement />, 
+              },
+              {
+                path: '/rankings',
+                element: <TermlyRankingsPage />,
               },
               {
                 path: '/trainings/dashboard',

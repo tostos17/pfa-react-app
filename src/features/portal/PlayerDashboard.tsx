@@ -5,6 +5,7 @@ import { apiClient } from '../../config/axios';
 import { LogoutButton } from '../auth/LogoutButton';
 import { getCentreTagColor } from '../../context/CentreContext';
 import { PortalAssessmentsPanel } from '../assessments/PortalAssessmentsPanel';
+import { TermlyRankingsBoard } from '../rankings/TermlyRankingsBoard';
 import './PlayerDashboard.scss';
 
 const { Title, Text, Paragraph } = Typography;
@@ -162,6 +163,11 @@ export const PlayerDashboard: React.FC = () => {
                             </Timeline>
                         )}
                     </Card>
+                </Col>
+
+                {/* Full-Width Termly Performance Rankings */}
+                <Col xs={24}>
+                    <TermlyRankingsBoard currentPlayerId={Number(player.id)} embedded />
                 </Col>
 
                 {/* Full-Width Technical Assessment Scores Section */}

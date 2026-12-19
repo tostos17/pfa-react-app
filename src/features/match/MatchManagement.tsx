@@ -139,6 +139,7 @@ export const MatchManagement: React.FC = () => {
     const [submittingSub, setSubmittingSub] = useState<boolean>(false);
     const [goalMode, setGoalMode] = useState<'SCORED' | 'CONCEDED'>('SCORED');
     const [goalScorerId, setGoalScorerId] = useState<number | null>(null);
+    const [goalAssistId, setGoalAssistId] = useState<number | null>(null);
     const [goalType, setGoalType] = useState<'REGULAR' | 'PENALTY' | 'FREEKICK' | 'OWN_GOAL'>('REGULAR');
     const [subPlayerInId, setSubPlayerInId] = useState<number | null>(null);
     const [subPlayerOutId, setSubPlayerOutId] = useState<number | null>(null);
@@ -391,6 +392,7 @@ export const MatchManagement: React.FC = () => {
         setGoalMode('SCORED');
         setGoalType('REGULAR');
         setGoalScorerId(null);
+        setGoalAssistId(null);
         setSubPlayerInId(null);
         setSubPlayerOutId(null);
         setIncidentPlayerId(null);
@@ -514,13 +516,23 @@ export const MatchManagement: React.FC = () => {
             message.warning("A player must be chosen to record a goal scorer event.");
             return;
         }
+        if (goalAssistId && goalType !== 'OWN_GOAL' && Number(goalAssistId) === Number(goalScorerId)) {
+            message.warning("Assist player cannot be the same as the goal scorer.");
+            return;
+        }
         setSubmittingGoal(true);
         try {
-            await apiClient.post(`/matches/${selectedMatch.id}/goals?scorerPlayerId=${goalScorerId}`, {
+            let url = `/matches/${selectedMatch.id}/goals?scorerPlayerId=${goalScorerId}`;
+            const validAssistId = goalType !== 'OWN_GOAL' && goalAssistId ? goalAssistId : undefined;
+            if (validAssistId) {
+                url += `&assistPlayerId=${validAssistId}`;
+            }
+            await apiClient.post(url, {
                 matchTime: eventTime || tickerTime || '0',
                 isOwnGoal: goalType === 'OWN_GOAL',
                 isPenalty: goalType === 'PENALTY',
-                isFreekick: goalType === 'FREEKICK'
+                isFreekick: goalType === 'FREEKICK',
+                ...(validAssistId ? { assistPlayerId: validAssistId } : {})
             });
             message.success("Goal recorded successfully!");
             
@@ -532,6 +544,7 @@ export const MatchManagement: React.FC = () => {
             
             // Reset input values
             setGoalScorerId(null);
+            setGoalAssistId(null);
             setGoalType('REGULAR');
         } catch (err) {
             message.error("Failed to log goal scorer transaction.");
@@ -565,6 +578,7 @@ export const MatchManagement: React.FC = () => {
 
             // Clear stale player selections if the subbed-off player was selected
             if (goalScorerId === subPlayerOutId) setGoalScorerId(null);
+            if (goalAssistId === subPlayerOutId) setGoalAssistId(null);
             if (incidentPlayerId === subPlayerOutId) setIncidentPlayerId(null);
 
             // Reset inputs
@@ -1144,7 +1158,12 @@ export const MatchManagement: React.FC = () => {
                                                                                     style={{ width: '100%' }}
                                                                                     size="middle"
                                                                                     value={goalScorerId || undefined}
-                                                                                    onChange={setGoalScorerId}
+                                                                                    onChange={(val) => {
+                                                                                        setGoalScorerId(val);
+                                                                                        if (val && goalAssistId && Number(val) === Number(goalAssistId)) {
+                                                                                            setGoalAssistId(null);
+                                                                                        }
+                                                                                    }}
                                                                                     showSearch
                                                                                     optionFilterProp="children"
                                                                                 >
@@ -1156,11 +1175,39 @@ export const MatchManagement: React.FC = () => {
                                                                                 </Select>
                                                                             </div>
 
+                                                                            <div>
+                                                                                <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: 4 }}>
+                                                                                    Assisted By (Optional):
+                                                                                </Text>
+                                                                                <Select
+                                                                                    placeholder="Select assist provider (unassisted if empty)"
+                                                                                    style={{ width: '100%' }}
+                                                                                    size="middle"
+                                                                                    value={goalAssistId || undefined}
+                                                                                    onChange={(val) => setGoalAssistId(val ?? null)}
+                                                                                    disabled={goalType === 'OWN_GOAL'}
+                                                                                    allowClear
+                                                                                    showSearch
+                                                                                    optionFilterProp="children"
+                                                                                >
+                                                                                    {scorerPool
+                                                                                        .filter((p: any) => !goalScorerId || Number(p.id) !== Number(goalScorerId))
+                                                                                        .map((p: any) => (
+                                                                                            <Option key={p.id} value={p.id}>
+                                                                                                {p.jerseyNumber ? `#${p.jerseyNumber} ` : ''}{p.firstName} {p.lastName}{p.isSubstitute ? ' (Sub)' : ''}
+                                                                                            </Option>
+                                                                                        ))}
+                                                                                </Select>
+                                                                            </div>
+
                                                                             <div className="inline-field-row">
                                                                                 <Text style={{ fontSize: 13 }}>Goal Type:</Text>
                                                                                 <Select
                                                                                     value={goalType}
-                                                                                    onChange={setGoalType}
+                                                                                    onChange={(val) => {
+                                                                                        setGoalType(val);
+                                                                                        if (val === 'OWN_GOAL') setGoalAssistId(null);
+                                                                                    }}
                                                                                     style={{ width: 145 }}
                                                                                 >
                                                                                     <Option value="REGULAR">Open Play</Option>

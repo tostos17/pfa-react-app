@@ -31,9 +31,10 @@ export const menuConfiguration: MenuItem[] = [
   {
     key: 'match-management',
     label: 'Match Center',
-    roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'],
+    roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_COACH'],
     children: [
-      { key: '/matches/dashboard', label: 'Manage Matches', path: '/matches/dashboard', roles: ['ROLE_ADMIN', 'ROLE_COACH', 'ROLE_DIRECTOR'] }
+      { key: '/matches/dashboard', label: 'Manage Matches', path: '/matches/dashboard', roles: ['ROLE_ADMIN', 'ROLE_COACH', 'ROLE_DIRECTOR'] },
+      { key: '/rankings', label: 'Termly Rankings', path: '/rankings', roles: ['ROLE_ADMIN', 'ROLE_COACH', 'ROLE_DIRECTOR'] }
     ]
   },
   {

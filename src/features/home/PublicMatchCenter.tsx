@@ -191,6 +191,7 @@ const extractPfaGoalScorers = (events: TimelineEvent[]): GroupedGoalScorer[] => 
     if (!scorerName) {
       scorerName = rawDesc
         .replace(/^[^\p{L}\p{N}#]+/u, '')
+        .replace(/\s*\(assist:[^)]*\)/gi, '')
         .replace(/\s*\((?:pen(?:alty)?\.?|p|free[\s-]*kick|fk|open\s*play|regular|goal|pfa)\)/gi, '')
         .replace(/\s*\(\d+(?:\s*\+\s*\d+)?'?\)\s*$/, '')
         .replace(/^(?:(?:penalty|pen|free[\s-]*kick|fk)\s+)?goal(?:\s+scored)?(?:\s+by|\s*[:\-!]\s*|\s+)/i, '')
