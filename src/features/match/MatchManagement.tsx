@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
     Table, Card, Tag, Select, Button, Space, Typography, message,
-    Modal, Form, Input, Row, Col, DatePicker, TimePicker, Badge, Tabs, Drawer, InputNumber, Divider, Transfer, Upload, Spin
+    Modal, Form, Input, Row, Col, DatePicker, TimePicker, Badge, Tabs, Drawer, InputNumber, Divider, Transfer, Upload, Spin, Segmented, Grid
 } from 'antd';
 import {
     PlusOutlined, TrophyOutlined, PlayCircleOutlined, CheckCircleOutlined,
@@ -11,9 +11,11 @@ import {
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { apiClient } from '../../config/axios';
+import './MatchManagement.scss';
 
 const { Text, Title } = Typography;
 const { Option } = Select;
+const { useBreakpoint } = Grid;
 
 // Models matching backend MatchResponseDTO
 interface MatchResponseDTO {
@@ -44,6 +46,7 @@ interface Player {
     firstName: string;
     lastName: string;
     jerseyNumber?: number;
+    status?: string;
 }
 
 const getLiveMatchTime = (match: any): string => {
@@ -115,10 +118,15 @@ export const MatchManagement: React.FC = () => {
     // Submitting goal/substitution forms state
     const [submittingGoal, setSubmittingGoal] = useState<boolean>(false);
     const [submittingSub, setSubmittingSub] = useState<boolean>(false);
+    const [goalMode, setGoalMode] = useState<'SCORED' | 'CONCEDED'>('SCORED');
     const [goalScorerId, setGoalScorerId] = useState<number | null>(null);
-    const [goalIsOwn, setGoalIsOwn] = useState<boolean>(false);
+    const [goalType, setGoalType] = useState<'REGULAR' | 'PENALTY' | 'FREEKICK' | 'OWN_GOAL'>('REGULAR');
     const [subPlayerInId, setSubPlayerInId] = useState<number | null>(null);
     const [subPlayerOutId, setSubPlayerOutId] = useState<number | null>(null);
+    const [liveControlTab, setLiveControlTab] = useState<string>('updates');
+
+    const screens = useBreakpoint();
+    const isMobile = !screens.md;
 
     // Incident logging states
     const [incidentType, setIncidentType] = useState<string>('YELLOW_CARD');
@@ -336,6 +344,9 @@ export const MatchManagement: React.FC = () => {
     // Live Control Room Operations
     const openLiveControlRoom = (match: MatchResponseDTO) => {
         setSelectedMatch(match);
+        setGoalMode('SCORED');
+        setGoalType('REGULAR');
+        setLiveControlTab('updates');
         setLineupTargetKeys(match.startingLineupPlayerIds?.map(String) || []);
         setIsLiveControlOpen(true);
         fetchTimeline(match.id);
@@ -369,7 +380,7 @@ export const MatchManagement: React.FC = () => {
             const res = await apiClient.put<any>(`/matches/${selectedMatch.id}/score`, {
                 homeTeamScore: homeScore,
                 awayTeamScore: awayScore,
-                matchTime: tickerTime
+                matchTime: eventTime || tickerTime
             });
             setSelectedMatch(res.data?.body || res.data);
             fetchTimeline(selectedMatch.id);
@@ -377,6 +388,67 @@ export const MatchManagement: React.FC = () => {
             message.success("Scoreboard updated successfully!");
         } catch (err) {
             message.error("Failed to update scoreboard.");
+        }
+    };
+
+    const handleLogGoalConceded = async () => {
+        if (!selectedMatch) return;
+        setSubmittingGoal(true);
+        try {
+            const nextHome = selectedMatch.isHomeMatch
+                ? selectedMatch.homeTeamScore
+                : selectedMatch.homeTeamScore + 1;
+            const nextAway = selectedMatch.isHomeMatch
+                ? selectedMatch.awayTeamScore + 1
+                : selectedMatch.awayTeamScore;
+
+            const minute = eventTime || tickerTime || '0';
+            const res = await apiClient.put<any>(`/matches/${selectedMatch.id}/score`, {
+                homeTeamScore: nextHome,
+                awayTeamScore: nextAway,
+                matchTime: minute
+            });
+            setSelectedMatch(res.data?.body || res.data);
+            fetchTimeline(selectedMatch.id);
+            fetchMatches();
+            message.success(`Goal conceded logged at ${minute}'.`);
+        } catch (err) {
+            message.error("Failed to log goal conceded.");
+        } finally {
+            setSubmittingGoal(false);
+        }
+    };
+
+    const handleDisallowOpponentGoal = async () => {
+        if (!selectedMatch) return;
+        const currentOpponentScore = selectedMatch.isHomeMatch
+            ? selectedMatch.awayTeamScore
+            : selectedMatch.homeTeamScore;
+        if (currentOpponentScore <= 0) return;
+
+        setSubmittingGoal(true);
+        try {
+            const nextHome = selectedMatch.isHomeMatch
+                ? selectedMatch.homeTeamScore
+                : Math.max(0, selectedMatch.homeTeamScore - 1);
+            const nextAway = selectedMatch.isHomeMatch
+                ? Math.max(0, selectedMatch.awayTeamScore - 1)
+                : selectedMatch.awayTeamScore;
+
+            const minute = eventTime || tickerTime || '0';
+            const res = await apiClient.put<any>(`/matches/${selectedMatch.id}/score`, {
+                homeTeamScore: nextHome,
+                awayTeamScore: nextAway,
+                matchTime: minute
+            });
+            setSelectedMatch(res.data?.body || res.data);
+            fetchTimeline(selectedMatch.id);
+            fetchMatches();
+            message.info(`Opponent goal disallowed at ${minute}'.`);
+        } catch (err) {
+            message.error("Failed to update opponent score.");
+        } finally {
+            setSubmittingGoal(false);
         }
     };
 
@@ -389,10 +461,12 @@ export const MatchManagement: React.FC = () => {
         setSubmittingGoal(true);
         try {
             await apiClient.post(`/matches/${selectedMatch.id}/goals?scorerPlayerId=${goalScorerId}`, {
-                matchTime: eventTime,
-                isOwnGoal: goalIsOwn
+                matchTime: eventTime || tickerTime || '0',
+                isOwnGoal: goalType === 'OWN_GOAL',
+                isPenalty: goalType === 'PENALTY',
+                isFreekick: goalType === 'FREEKICK'
             });
-            message.success("Goal transaction recorded successfully!");
+            message.success("Goal recorded successfully!");
             
             // Reload match score and timeline
             const res = await apiClient.get<any>(`/matches/${selectedMatch.id}`);
@@ -402,7 +476,7 @@ export const MatchManagement: React.FC = () => {
             
             // Reset input values
             setGoalScorerId(null);
-            setGoalIsOwn(false);
+            setGoalType('REGULAR');
         } catch (err) {
             message.error("Failed to log goal scorer transaction.");
         } finally {
@@ -648,18 +722,16 @@ export const MatchManagement: React.FC = () => {
     ];
 
     return (
-        <div style={{ padding: '24px' }}>
-            <Row justify="space-between" align="middle" style={{ marginBottom: '24px' }}>
-                <Col>
-                    <Title level={2} style={{ margin: 0 }}>Match Center</Title>
+        <div className="match-management-page">
+            <div className="match-page-header">
+                <div>
+                    <Title level={2} className="match-page-title">Match Center</Title>
                     <Text type="secondary">Manage academy fixtures, team selection configurations, and execute dynamic real-time event updates.</Text>
-                </Col>
-                <Col>
-                    <Button type="primary" icon={<PlusOutlined />} onClick={() => setIsCreateModalOpen(true)}>
-                        Schedule New Match
-                    </Button>
-                </Col>
-            </Row>
+                </div>
+                <Button type="primary" size="large" className="schedule-match-btn" icon={<PlusOutlined />} onClick={() => setIsCreateModalOpen(true)}>
+                    Schedule New Match
+                </Button>
+            </div>
 
             <Card>
                 <Tabs activeKey={activeTab} onChange={setActiveTab} style={{ marginBottom: '16px' }}>
@@ -684,10 +756,10 @@ export const MatchManagement: React.FC = () => {
                 open={isCreateModalOpen}
                 onCancel={() => setIsCreateModalOpen(false)}
                 footer={null}
-                width={600}
+                width={isMobile ? '95%' : 600}
             >
                 <Form form={form} layout="vertical" onFinish={handleCreateMatch} initialValues={{ type: 'FRIENDLY', matchLocation: 'home' }}>
-                    <Row gutter={16}>
+                    <Row gutter={[16, 0]}>
                         <Col span={24}>
                             <Form.Item name="opponentName" label="Opponent Club Name" rules={[{ required: true, message: 'Please input opponent name' }]}>
                                 <Input placeholder="e.g., Enyimba FC Academy" />
@@ -702,12 +774,12 @@ export const MatchManagement: React.FC = () => {
                                 </Select>
                             </Form.Item>
                         </Col>
-                        <Col span={12}>
+                        <Col xs={24} sm={12}>
                             <Form.Item name="date" label="Match Date" rules={[{ required: true, message: 'Select date' }]}>
                                 <DatePicker style={{ width: '100%' }} />
                             </Form.Item>
                         </Col>
-                        <Col span={12}>
+                        <Col xs={24} sm={12}>
                             <Form.Item name="time" label="Kick-off Time" rules={[{ required: true, message: 'Select time' }]}>
                                 <TimePicker format="HH:mm" style={{ width: '100%' }} />
                             </Form.Item>
@@ -717,7 +789,7 @@ export const MatchManagement: React.FC = () => {
                                 <Input placeholder="e.g., National Stadium Training Pitch, Lagos" />
                             </Form.Item>
                         </Col>
-                        <Col span={8}>
+                        <Col xs={24} sm={8}>
                             <Form.Item name="type" label="Match Context">
                                 <Select>
                                     <Option value="FRIENDLY">Friendly</Option>
@@ -725,7 +797,7 @@ export const MatchManagement: React.FC = () => {
                                 </Select>
                             </Form.Item>
                         </Col>
-                        <Col span={8}>
+                        <Col xs={24} sm={8}>
                             <Form.Item name="matchLocation" label="Ground Preference">
                                 <Select>
                                     <Option value="home">Home Ground</Option>
@@ -733,7 +805,7 @@ export const MatchManagement: React.FC = () => {
                                 </Select>
                             </Form.Item>
                         </Col>
-                        <Col span={8}>
+                        <Col xs={24} sm={8}>
                             <Form.Item name="halfDuration" label="Half Duration (Mins)">
                                 <InputNumber min={1} max={90} placeholder="Optional (45)" style={{ width: '100%' }} />
                             </Form.Item>
@@ -750,11 +822,12 @@ export const MatchManagement: React.FC = () => {
 
             {/* DRAWER: LIVE MATCH CONTROL ROOM */}
             <Drawer
-                title={selectedMatch?.started ? `Live Match Engine Room: PFA vs ${selectedMatch?.opponentName}` : `Match Team Sheet Setup: PFA vs ${selectedMatch?.opponentName}`}
-                width={750}
+                className="live-match-drawer"
+                title={selectedMatch?.started ? `Live Match: PFA vs ${selectedMatch?.opponentName}` : `Team Sheet: PFA vs ${selectedMatch?.opponentName}`}
+                width={isMobile ? '100%' : 780}
                 onClose={() => setIsLiveControlOpen(false)}
                 open={isLiveControlOpen}
-                extra={selectedMatch?.started ? (
+                extra={!isMobile && (selectedMatch?.started ? (
                     selectedMatch.status === 'FIRST_HALF' ? (
                         <Button type="primary" ghost danger icon={<PauseCircleOutlined />} onClick={handleHalftime}>
                             End 1st Half (Halftime)
@@ -772,14 +845,14 @@ export const MatchManagement: React.FC = () => {
                     )
                 ) : (
                     <Tag color="blue">Scheduled Fixture</Tag>
-                )}
+                ))}
             >
                 {selectedMatch && (
                     !selectedMatch.started ? (
                         <div>
-                            <Card style={{ marginBottom: '24px', background: '#fafafa' }}>
-                                <Row justify="space-between" align="middle" style={{ width: '100%' }}>
-                                    <Col>
+                            <Card className="fixture-info-card">
+                                <Row gutter={[16, 12]} justify="space-between" align="middle" style={{ width: '100%' }}>
+                                    <Col xs={24} sm={14}>
                                         <Space direction="vertical" size={4}>
                                             <Title level={4} style={{ margin: 0 }}>Fixture Information</Title>
                                             <div><strong>Category:</strong> {selectedMatch.categoryName ? <Tag color="purple">{selectedMatch.categoryName}</Tag> : <Text type="secondary">Unassigned</Text>}</div>
@@ -788,8 +861,8 @@ export const MatchManagement: React.FC = () => {
                                             <div><strong>Venue:</strong> {selectedMatch.venue}</div>
                                         </Space>
                                     </Col>
-                                    <Col style={{ borderLeft: '1px solid #f0f0f0', paddingLeft: '24px' }}>
-                                        <Space direction="vertical" size={2}>
+                                    <Col xs={24} sm={10} className="half-duration-box">
+                                        <Space direction="vertical" size={4} style={{ width: '100%' }}>
                                             <Text type="secondary" style={{ fontSize: '12px' }}>Half Duration:</Text>
                                             <Space>
                                                 <InputNumber 
@@ -816,11 +889,12 @@ export const MatchManagement: React.FC = () => {
                                 </Row>
                             </Card>
 
-                            <Card size="small" style={{ padding: '16px' }}>
-                                <Title level={4}><TeamOutlined /> Squad Selection & Starting XI</Title>
-                                <p style={{ color: '#8c8c8c' }}>Allocate players registered to the academy into the starting lineup team sheet before kickoff.</p>
+                            <Card size="small" className="live-panel-card">
+                                <Title level={4} style={{ marginTop: 0 }}><TeamOutlined /> Squad Selection & Starting XI</Title>
+                                <p style={{ color: '#64748b' }}>Allocate players registered to the academy into the starting lineup team sheet before kickoff.</p>
 
                                 <Transfer
+                                    className="match-lineup-transfer"
                                     dataSource={players.filter(p => p.status === 'ACTIVE' || !p.status).map(p => ({ key: String(p.id), title: `${p.firstName} ${p.lastName}` }))}
                                     titles={['Available Squad', 'Starting XI']}
                                     targetKeys={lineupTargetKeys}
@@ -828,9 +902,8 @@ export const MatchManagement: React.FC = () => {
                                         setLineupTargetKeys(nextTargetKeys.map(String));
                                     }}
                                     render={item => item.title}
-                                    listStyle={{ width: '45%', height: 350 }}
                                 />
-                                <Button type="primary" block onClick={handleUpdateLineup} style={{ marginTop: '16px' }}>
+                                <Button type="primary" size="large" block onClick={handleUpdateLineup} style={{ marginTop: '16px' }}>
                                     Save and Commit Starting XI Team Sheet
                                 </Button>
                             </Card>
@@ -838,227 +911,379 @@ export const MatchManagement: React.FC = () => {
                     ) : (
                         <div>
                         {/* Live Score Display */}
-                        <div style={{ textAlign: 'center', background: '#001529', color: '#fff', padding: '24px', borderRadius: '8px', marginBottom: '24px' }}>
-                            <Space size={8} align="center">
-                                <Title level={3} style={{ color: '#fff', margin: 0 }}>LIVE SCOREBOARD</Title>
-                                {selectedMatch.categoryName && <Tag color="purple" style={{ margin: 0 }}>{selectedMatch.categoryName}</Tag>}
-                            </Space>
-                            <div style={{ fontSize: '48px', fontWeight: 'bold', margin: '12px 0', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '20px' }}>
-                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                                    <span style={{ fontSize: '12px', color: '#a0a0a0' }}>PFA ACADEMY</span>
-                                    <span>{selectedMatch.homeTeamScore}</span>
-                                    <Space size="small" style={{ marginTop: '8px' }}>
-                                        <Button size="small" shape="circle" icon={<MinusOutlined />} onClick={() => handleModifyScore(Math.max(0, selectedMatch.homeTeamScore - 1), selectedMatch.awayTeamScore)} />
-                                        <Button size="small" shape="circle" icon={<PlusOutlined />} onClick={() => handleModifyScore(selectedMatch.homeTeamScore + 1, selectedMatch.awayTeamScore)} />
-                                    </Space>
-                                </div>
-                                <span>:</span>
-                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                                    <span style={{ fontSize: '12px', color: '#a0a0a0' }}>OPPONENT</span>
-                                    <span>{selectedMatch.awayTeamScore}</span>
-                                    <Space size="small" style={{ marginTop: '8px' }}>
-                                        <Button size="small" shape="circle" icon={<MinusOutlined />} onClick={() => handleModifyScore(selectedMatch.homeTeamScore, Math.max(0, selectedMatch.awayTeamScore - 1))} />
-                                        <Button size="small" shape="circle" icon={<PlusOutlined />} onClick={() => handleModifyScore(selectedMatch.homeTeamScore, selectedMatch.awayTeamScore + 1)} />
-                                    </Space>
-                                </div>
-                            </div>
-                            <Tag color="red" style={{ animation: 'blink 1s infinite', marginBottom: '8px' }}>MATCH IN PROGRESS</Tag>
-                            <div style={{ marginTop: '8px', fontSize: '18px', fontWeight: 'bold' }}>
-                                <Badge status="processing" color="red" /> Live Time: {tickerTime}'
-                            </div>
-                        </div>
+                        {(() => {
+                            const homeLabel = selectedMatch.isHomeMatch ? 'PFA Academy' : selectedMatch.opponentName;
+                            const awayLabel = selectedMatch.isHomeMatch ? selectedMatch.opponentName : 'PFA Academy';
+                            const opponentScore = selectedMatch.isHomeMatch ? selectedMatch.awayTeamScore : selectedMatch.homeTeamScore;
+                            const scorerPool = Array.isArray(lineupPlayers) && lineupPlayers.length > 0
+                                ? lineupPlayers
+                                : players.filter((p) => p.status === 'ACTIVE' || !p.status);
 
-                        {/* Event Logging Context Inputs */}
-                        <Row gutter={16}>
-                            <Col span={12}>
-                                <Card size="small" title={<span><TrophyOutlined style={{ color: '#fa8c16' }} /> Log Academy Goal Scored</span>} style={{ marginBottom: '16px' }}>
-                                    <Space direction="vertical" style={{ width: '100%' }}>
-                                        <Text type="secondary" style={{ fontSize: '12px' }}>Scorer Player:</Text>
-                                        <Select 
-                                            placeholder="Choose scorer" 
-                                            style={{ width: '100%' }}
-                                            value={goalScorerId || undefined}
-                                            onChange={setGoalScorerId}
-                                            showSearch
-                                            optionFilterProp="children"
-                                        >
-                                            {Array.isArray(lineupPlayers) && lineupPlayers.map(p => (
-                                                <Option key={p.id} value={p.id}>{p.firstName} {p.lastName}</Option>
-                                            ))}
-                                        </Select>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '8px 0' }}>
-                                            <span>Own Goal?</span>
-                                            <Select value={goalIsOwn ? 'yes' : 'no'} onChange={(val) => setGoalIsOwn(val === 'yes')} style={{ width: 80 }}>
-                                                <Option value="no">No</Option>
-                                                <Option value="yes">Yes</Option>
-                                            </Select>
-                                        </div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                            <span>Minute:</span>
-                                            <Input value={eventTime} onChange={(e) => setEventTime(e.target.value)} style={{ width: 80 }} />
-                                        </div>
-                                        <Button type="primary" block onClick={handleLogDetailedGoal} loading={submittingGoal} style={{ marginTop: '12px' }}>
-                                            Commit Goal
-                                        </Button>
-                                    </Space>
-                                </Card>
-                            </Col>
+                            return (
+                                <>
+                                <div className="live-scoreboard-card">
+                                    <div className="scoreboard-top-bar">
+                                        <Tag color="red" style={{ margin: 0, fontWeight: 700 }}>
+                                            {selectedMatch.status === 'HALFTIME' ? 'HALFTIME' : selectedMatch.status === 'SECOND_HALF' ? '2ND HALF LIVE' : '1ST HALF LIVE'}
+                                        </Tag>
+                                        {selectedMatch.categoryName && (
+                                            <Tag color="purple" style={{ margin: 0 }}>{selectedMatch.categoryName}</Tag>
+                                        )}
+                                        <Tag color={selectedMatch.type === 'COMPETITIVE' ? 'volcano' : 'blue'} style={{ margin: 0 }}>
+                                            {selectedMatch.type}
+                                        </Tag>
+                                    </div>
 
-                            <Col span={12}>
-                                <Card size="small" title={<span><SwapOutlined style={{ color: '#1890ff' }} /> Log Player Substitution</span>} style={{ marginBottom: '16px' }}>
-                                    <Space direction="vertical" style={{ width: '100%' }}>
-                                        <Text type="secondary" style={{ fontSize: '12px' }}>Outgoing Player (Off):</Text>
-                                        <Select 
-                                            placeholder="Select player leaving" 
-                                            style={{ width: '100%' }}
-                                            value={subPlayerOutId || undefined}
-                                            onChange={setSubPlayerOutId}
-                                            showSearch
-                                            optionFilterProp="children"
-                                        >
-                                            {Array.isArray(lineupPlayers) && lineupPlayers.length > 0 ? (
-                                                lineupPlayers.map(p => (
-                                                    <Option key={p.id} value={p.id}>#{p.jerseyNumber || '?'} {p.firstName} {p.lastName} (Starting XI)</Option>
-                                                ))
-                                            ) : (
-                                                Array.isArray(players) && players.map(p => (
-                                                    <Option key={p.id} value={p.id}>{p.firstName} {p.lastName}</Option>
-                                                ))
+                                    <div className="scoreboard-teams-grid">
+                                        <div className="scoreboard-team-col">
+                                            <span className="scoreboard-team-name" title={homeLabel}>{homeLabel}</span>
+                                            <span className="scoreboard-team-role">HOME</span>
+                                            <span className="scoreboard-score-digit">{selectedMatch.homeTeamScore}</span>
+                                            <Space size="small">
+                                                <Button
+                                                    className="scoreboard-step-btn"
+                                                    shape="circle"
+                                                    icon={<MinusOutlined />}
+                                                    aria-label="Decrease home score"
+                                                    onClick={() => handleModifyScore(Math.max(0, selectedMatch.homeTeamScore - 1), selectedMatch.awayTeamScore)}
+                                                />
+                                                <Button
+                                                    className="scoreboard-step-btn"
+                                                    shape="circle"
+                                                    icon={<PlusOutlined />}
+                                                    aria-label="Increase home score"
+                                                    onClick={() => handleModifyScore(selectedMatch.homeTeamScore + 1, selectedMatch.awayTeamScore)}
+                                                />
+                                            </Space>
+                                        </div>
+
+                                        <span className="scoreboard-colon">:</span>
+
+                                        <div className="scoreboard-team-col">
+                                            <span className="scoreboard-team-name" title={awayLabel}>{awayLabel}</span>
+                                            <span className="scoreboard-team-role">AWAY</span>
+                                            <span className="scoreboard-score-digit">{selectedMatch.awayTeamScore}</span>
+                                            <Space size="small">
+                                                <Button
+                                                    className="scoreboard-step-btn"
+                                                    shape="circle"
+                                                    icon={<MinusOutlined />}
+                                                    aria-label="Decrease away score"
+                                                    onClick={() => handleModifyScore(selectedMatch.homeTeamScore, Math.max(0, selectedMatch.awayTeamScore - 1))}
+                                                />
+                                                <Button
+                                                    className="scoreboard-step-btn"
+                                                    shape="circle"
+                                                    icon={<PlusOutlined />}
+                                                    aria-label="Increase away score"
+                                                    onClick={() => handleModifyScore(selectedMatch.homeTeamScore, selectedMatch.awayTeamScore + 1)}
+                                                />
+                                            </Space>
+                                        </div>
+                                    </div>
+
+                                    <div className="scoreboard-meta-footer">
+                                        <span className="scoreboard-live-clock">
+                                            <Badge status="processing" color="red" /> Live Time: {tickerTime}'
+                                        </span>
+                                    </div>
+
+                                    {isMobile && (
+                                        <div className="scoreboard-phase-actions">
+                                            {selectedMatch.status === 'FIRST_HALF' && (
+                                                <Button type="primary" danger icon={<PauseCircleOutlined />} size="large" onClick={handleHalftime}>
+                                                    End 1st Half (Halftime)
+                                                </Button>
                                             )}
-                                        </Select>
-                                        <Text type="secondary" style={{ fontSize: '12px' }}>Incoming Player (On):</Text>
-                                        <Select 
-                                            placeholder="Select player entering" 
-                                            style={{ width: '100%' }}
-                                            value={subPlayerInId || undefined}
-                                            onChange={setSubPlayerInId}
-                                            showSearch
-                                            optionFilterProp="children"
-                                        >
-                                            {Array.isArray(lineupPlayers) && lineupPlayers.length > 0 ? (
-                                                players
-                                                    .filter(p => !lineupPlayers.some(lp => lp.id === p.id))
-                                                    .map(p => (
-                                                        <Option key={p.id} value={p.id}>{p.firstName} {p.lastName}</Option>
-                                                    ))
-                                            ) : (
-                                                Array.isArray(players) && players.map(p => (
-                                                    <Option key={p.id} value={p.id}>{p.firstName} {p.lastName}</Option>
-                                                ))
+                                            {selectedMatch.status === 'HALFTIME' && (
+                                                <Button type="primary" icon={<PlayCircleOutlined />} size="large" onClick={handleStartSecondHalf}>
+                                                    Start 2nd Half
+                                                </Button>
                                             )}
-                                        </Select>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
-                                            <span>Minute:</span>
-                                            <Input value={eventTime} onChange={(e) => setEventTime(e.target.value)} style={{ width: 80 }} />
-                                        </div>
-                                        <Button type="primary" block onClick={handleLogSubstitution} loading={submittingSub} style={{ marginTop: '12px' }}>
-                                            Commit Sub
-                                        </Button>
-                                    </Space>
-                                </Card>
-                            </Col>
-                        </Row>
-
-                        <Row gutter={16} style={{ marginTop: '8px' }}>
-                            <Col span={24}>
-                                <Card size="small" title={<span><Badge status="processing" /> Live Match Incident & Card Logger</span>} style={{ marginBottom: '16px' }}>
-                                    <Row gutter={16} align="bottom">
-                                        <Col span={6}>
-                                            <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: '4px' }}>Incident Type:</Text>
-                                            <Select value={incidentType} onChange={setIncidentType} style={{ width: '100%' }}>
-                                                <Option value="YELLOW_CARD">Yellow Card</Option>
-                                                <Option value="RED_CARD">Red Card</Option>
-                                                <Option value="CORNER">Corner Kick</Option>
-                                                <Option value="FREEKICK">Freekick</Option>
-                                            </Select>
-                                        </Col>
-                                        <Col span={6}>
-                                            <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: '4px' }}>Team:</Text>
-                                            <Select value={incidentTeam} onChange={setIncidentTeam} style={{ width: '100%' }}>
-                                                <Option value="HOME">PFA Academy</Option>
-                                                <Option value="AWAY">Opponent</Option>
-                                            </Select>
-                                        </Col>
-                                        <Col span={6}>
-                                            <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: '4px' }}>Player (PFA only):</Text>
-                                            <Select 
-                                                placeholder="Select player"
-                                                style={{ width: '100%' }}
-                                                value={incidentPlayerId || undefined}
-                                                onChange={setIncidentPlayerId}
-                                                disabled={incidentTeam === 'AWAY' || (incidentType !== 'YELLOW_CARD' && incidentType !== 'RED_CARD' && incidentType !== 'FREEKICK')}
-                                                allowClear
-                                                showSearch
-                                                optionFilterProp="children"
-                                            >
-                                                {Array.isArray(players) && players.map(p => (
-                                                    <Option key={p.id} value={p.id}>{p.firstName} {p.lastName}</Option>
-                                                ))}
-                                            </Select>
-                                        </Col>
-                                        <Col span={3}>
-                                            <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: '4px' }}>Minute:</Text>
-                                            <Input value={eventTime} onChange={(e) => setEventTime(e.target.value)} style={{ width: '100%' }} />
-                                        </Col>
-                                        <Col span={3}>
-                                            <Button type="primary" block onClick={handleLogIncident} loading={submittingIncident}>
-                                                Log
-                                            </Button>
-                                        </Col>
-                                    </Row>
-                                </Card>
-                            </Col>
-                        </Row>
-
-                        <Row gutter={16}>
-                            <Col span={24}>
-                                <Card size="small" title={<span><HistoryOutlined /> Live Fixture Event Timeline Stream Feed</span>} style={{ marginBottom: '24px' }}>
-                                    {loadingTimeline ? (
-                                        <div style={{ textAlign: 'center', padding: '12px' }}>Syncing events...</div>
-                                    ) : (!Array.isArray(timelineEvents) || timelineEvents.length === 0) ? (
-                                        <Text type="secondary" style={{ fontStyle: 'italic', display: 'block', textAlign: 'center', padding: '12px' }}>No events recorded for this match yet.</Text>
-                                    ) : (
-                                        <div style={{ maxHeight: '200px', overflowY: 'auto', padding: '4px' }}>
-                                            {Array.isArray(timelineEvents) && timelineEvents.map((evt, idx) => {
-                                                const isConceded = evt.description === 'Goal Conceded';
-                                                const isDisallowed = evt.description === 'Opponent Goal Disallowed';
-                                                return (
-                                                    <div key={idx} style={{ display: 'flex', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid #f0f0f0', fontSize: '13px' }}>
-                                                        <Tag color={evt.type === 'GOAL' ? 'orange' : evt.type === 'SUBSTITUTION' ? 'blue' : isConceded ? 'red' : isDisallowed ? 'volcano' : 'default'} style={{ minWidth: '45px', textAlign: 'center' }}>
-                                                            {evt.matchTime}'
-                                                        </Tag>
-                                                        <span style={{ marginRight: '8px' }}>
-                                                            {evt.type === 'GOAL' ? '⚽' : evt.type === 'SUBSTITUTION' ? '🔄' : isConceded ? '⚠️ ⚽' : isDisallowed ? '❌ ⚽' : 'ℹ️'}
-                                                        </span>
-                                                        <Text>{evt.description}</Text>
-                                                    </div>
-                                                );
-                                            })}
+                                            {selectedMatch.status === 'SECOND_HALF' && (
+                                                <Button type="primary" danger icon={<CheckCircleOutlined />} size="large" onClick={() => handleEndMatch(selectedMatch.id)}>
+                                                    Finalize Full-Time
+                                                </Button>
+                                            )}
                                         </div>
                                     )}
-                                </Card>
-                            </Col>
-                        </Row>
+                                </div>
 
-                        <Divider />
+                                <Tabs
+                                    activeKey={liveControlTab}
+                                    onChange={setLiveControlTab}
+                                    items={[
+                                        {
+                                            key: 'updates',
+                                            label: 'Live Updates & Feed',
+                                            children: (
+                                                <>
+                                                    <Row gutter={[16, 16]}>
+                                                        <Col xs={24} md={12}>
+                                                            <Card
+                                                                size="small"
+                                                                className="live-panel-card"
+                                                                title={<span><TrophyOutlined style={{ color: goalMode === 'CONCEDED' ? '#cf1322' : '#fa8c16' }} /> Goal Logger</span>}
+                                                            >
+                                                                <Space direction="vertical" size={12} style={{ width: '100%' }}>
+                                                                    <Segmented
+                                                                        block
+                                                                        value={goalMode}
+                                                                        onChange={(val) => setGoalMode(val as 'SCORED' | 'CONCEDED')}
+                                                                        options={[
+                                                                            { label: '⚽ Goal Scored (PFA)', value: 'SCORED' },
+                                                                            { label: '🥅 Goal Conceded', value: 'CONCEDED' },
+                                                                        ]}
+                                                                    />
 
-                        {/* Starting Lineup Allocation */}
-                        <Title level={4}><TeamOutlined /> Squad Selection & Starting XI</Title>
-                        <p style={{ color: '#8c8c8c' }}>Allocate players registered to the academy into the matching lineup context tree.</p>
+                                                                    {goalMode === 'SCORED' ? (
+                                                                        <>
+                                                                            <div>
+                                                                                <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: 4 }}>
+                                                                                    Scorer Player{lineupPlayers.length === 0 ? ' (Full Squad)' : ''}:
+                                                                                </Text>
+                                                                                <Select
+                                                                                    placeholder="Choose scorer"
+                                                                                    style={{ width: '100%' }}
+                                                                                    size="middle"
+                                                                                    value={goalScorerId || undefined}
+                                                                                    onChange={setGoalScorerId}
+                                                                                    showSearch
+                                                                                    optionFilterProp="children"
+                                                                                >
+                                                                                    {scorerPool.map((p: any) => (
+                                                                                        <Option key={p.id} value={p.id}>
+                                                                                            {p.jerseyNumber ? `#${p.jerseyNumber} ` : ''}{p.firstName} {p.lastName}
+                                                                                        </Option>
+                                                                                    ))}
+                                                                                </Select>
+                                                                            </div>
 
-                        <Transfer
-                            dataSource={players.filter(p => p.status === 'ACTIVE' || !p.status).map(p => ({ key: String(p.id), title: `${p.firstName} ${p.lastName}` }))}
-                            titles={['Available Squad', 'Starting XI']}
-                            targetKeys={lineupTargetKeys}
-                            onChange={(nextTargetKeys: React.Key[]) => {
-                                setLineupTargetKeys(nextTargetKeys.map(String));
-                            }}
-                            render={item => item.title}
-                            listStyle={{ width: '45%', height: 300 }}
-                        />
-                        <Button type="primary" block onClick={handleUpdateLineup} style={{ marginTop: '12px' }}>
-                            Save and Commit Starting XI Team Sheet
-                        </Button>
+                                                                            <div className="inline-field-row">
+                                                                                <Text style={{ fontSize: 13 }}>Goal Type:</Text>
+                                                                                <Select
+                                                                                    value={goalType}
+                                                                                    onChange={setGoalType}
+                                                                                    style={{ width: 145 }}
+                                                                                >
+                                                                                    <Option value="REGULAR">Open Play</Option>
+                                                                                    <Option value="PENALTY">Penalty</Option>
+                                                                                    <Option value="FREEKICK">Freekick</Option>
+                                                                                    <Option value="OWN_GOAL">Own Goal</Option>
+                                                                                </Select>
+                                                                            </div>
+
+                                                                            <div className="inline-field-row">
+                                                                                <Text style={{ fontSize: 13 }}>Minute:</Text>
+                                                                                <Input value={eventTime} onChange={(e) => setEventTime(e.target.value)} style={{ width: 100 }} />
+                                                                            </div>
+
+                                                                            <Button type="primary" size="large" block onClick={handleLogDetailedGoal} loading={submittingGoal}>
+                                                                                Commit Goal Scored
+                                                                            </Button>
+                                                                        </>
+                                                                    ) : (
+                                                                        <>
+                                                                            <div className="goal-conceded-callout">
+                                                                                <strong>Opponent Goal:</strong> Logs a <strong>Goal Conceded</strong> against PFA Academy and adds +1 to <strong>{selectedMatch.opponentName}</strong>&apos;s score.
+                                                                            </div>
+
+                                                                            <div className="inline-field-row">
+                                                                                <Text style={{ fontSize: 13 }}>Minute Conceded:</Text>
+                                                                                <Input value={eventTime} onChange={(e) => setEventTime(e.target.value)} style={{ width: 100 }} />
+                                                                            </div>
+
+                                                                            <Button
+                                                                                type="primary"
+                                                                                danger
+                                                                                size="large"
+                                                                                block
+                                                                                onClick={handleLogGoalConceded}
+                                                                                loading={submittingGoal}
+                                                                            >
+                                                                                Log Goal Conceded (+1 {selectedMatch.opponentName})
+                                                                            </Button>
+
+                                                                            {opponentScore > 0 && (
+                                                                                <Button
+                                                                                    type="default"
+                                                                                    danger
+                                                                                    block
+                                                                                    onClick={handleDisallowOpponentGoal}
+                                                                                    loading={submittingGoal}
+                                                                                >
+                                                                                    Disallow Opponent Goal (-1)
+                                                                                </Button>
+                                                                            )}
+                                                                        </>
+                                                                    )}
+                                                                </Space>
+                                                            </Card>
+                                                        </Col>
+
+                                                        <Col xs={24} md={12}>
+                                                            <Card size="small" className="live-panel-card" title={<span><SwapOutlined style={{ color: '#1890ff' }} /> Log Player Substitution</span>}>
+                                                                <Space direction="vertical" size={10} style={{ width: '100%' }}>
+                                                                    <div>
+                                                                        <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: 4 }}>Outgoing Player (Off):</Text>
+                                                                        <Select 
+                                                                            placeholder="Select player leaving" 
+                                                                            style={{ width: '100%' }}
+                                                                            value={subPlayerOutId || undefined}
+                                                                            onChange={setSubPlayerOutId}
+                                                                            showSearch
+                                                                            optionFilterProp="children"
+                                                                        >
+                                                                            {Array.isArray(lineupPlayers) && lineupPlayers.length > 0 ? (
+                                                                                lineupPlayers.map(p => (
+                                                                                    <Option key={p.id} value={p.id}>#{p.jerseyNumber || '?'} {p.firstName} {p.lastName} (Starting XI)</Option>
+                                                                                ))
+                                                                            ) : (
+                                                                                Array.isArray(players) && players.map(p => (
+                                                                                    <Option key={p.id} value={p.id}>{p.firstName} {p.lastName}</Option>
+                                                                                ))
+                                                                            )}
+                                                                        </Select>
+                                                                    </div>
+                                                                    <div>
+                                                                        <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: 4 }}>Incoming Player (On):</Text>
+                                                                        <Select 
+                                                                            placeholder="Select player entering" 
+                                                                            style={{ width: '100%' }}
+                                                                            value={subPlayerInId || undefined}
+                                                                            onChange={setSubPlayerInId}
+                                                                            showSearch
+                                                                            optionFilterProp="children"
+                                                                        >
+                                                                            {Array.isArray(lineupPlayers) && lineupPlayers.length > 0 ? (
+                                                                                players
+                                                                                    .filter(p => !lineupPlayers.some(lp => lp.id === p.id))
+                                                                                    .map(p => (
+                                                                                        <Option key={p.id} value={p.id}>{p.firstName} {p.lastName}</Option>
+                                                                                    ))
+                                                                            ) : (
+                                                                                Array.isArray(players) && players.map(p => (
+                                                                                    <Option key={p.id} value={p.id}>{p.firstName} {p.lastName}</Option>
+                                                                                ))
+                                                                            )}
+                                                                        </Select>
+                                                                    </div>
+                                                                    <div className="inline-field-row">
+                                                                        <Text style={{ fontSize: 13 }}>Minute:</Text>
+                                                                        <Input value={eventTime} onChange={(e) => setEventTime(e.target.value)} style={{ width: 100 }} />
+                                                                    </div>
+                                                                    <Button type="primary" size="large" block onClick={handleLogSubstitution} loading={submittingSub}>
+                                                                        Commit Sub
+                                                                    </Button>
+                                                                </Space>
+                                                            </Card>
+                                                        </Col>
+                                                    </Row>
+
+                                                    <Card size="small" className="live-panel-card" title={<span><Badge status="processing" /> Live Match Incident & Card Logger</span>}>
+                                                        <Row gutter={[12, 12]} align="bottom">
+                                                            <Col xs={24} sm={12} md={6}>
+                                                                <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: '4px' }}>Incident Type:</Text>
+                                                                <Select value={incidentType} onChange={setIncidentType} style={{ width: '100%' }}>
+                                                                    <Option value="YELLOW_CARD">Yellow Card</Option>
+                                                                    <Option value="RED_CARD">Red Card</Option>
+                                                                    <Option value="CORNER">Corner Kick</Option>
+                                                                    <Option value="FREEKICK">Freekick</Option>
+                                                                </Select>
+                                                            </Col>
+                                                            <Col xs={24} sm={12} md={6}>
+                                                                <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: '4px' }}>Team:</Text>
+                                                                <Select value={incidentTeam} onChange={setIncidentTeam} style={{ width: '100%' }}>
+                                                                    <Option value="HOME">PFA Academy</Option>
+                                                                    <Option value="AWAY">{selectedMatch.opponentName}</Option>
+                                                                </Select>
+                                                            </Col>
+                                                            <Col xs={24} sm={12} md={6}>
+                                                                <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: '4px' }}>Player (PFA only):</Text>
+                                                                <Select 
+                                                                    placeholder="Select player"
+                                                                    style={{ width: '100%' }}
+                                                                    value={incidentPlayerId || undefined}
+                                                                    onChange={setIncidentPlayerId}
+                                                                    disabled={incidentTeam === 'AWAY' || (incidentType !== 'YELLOW_CARD' && incidentType !== 'RED_CARD' && incidentType !== 'FREEKICK')}
+                                                                    allowClear
+                                                                    showSearch
+                                                                    optionFilterProp="children"
+                                                                >
+                                                                    {Array.isArray(players) && players.map(p => (
+                                                                        <Option key={p.id} value={p.id}>{p.firstName} {p.lastName}</Option>
+                                                                    ))}
+                                                                </Select>
+                                                            </Col>
+                                                            <Col xs={12} sm={6} md={3}>
+                                                                <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: '4px' }}>Minute:</Text>
+                                                                <Input value={eventTime} onChange={(e) => setEventTime(e.target.value)} style={{ width: '100%' }} />
+                                                            </Col>
+                                                            <Col xs={12} sm={6} md={3}>
+                                                                <Button type="primary" block onClick={handleLogIncident} loading={submittingIncident}>
+                                                                    Log
+                                                                </Button>
+                                                            </Col>
+                                                        </Row>
+                                                    </Card>
+
+                                                    <Card size="small" className="live-panel-card" title={<span><HistoryOutlined /> Live Match Timeline ({timelineEvents.length})</span>}>
+                                                        {loadingTimeline ? (
+                                                            <div style={{ textAlign: 'center', padding: '12px' }}>Syncing events...</div>
+                                                        ) : (!Array.isArray(timelineEvents) || timelineEvents.length === 0) ? (
+                                                            <Text type="secondary" style={{ fontStyle: 'italic', display: 'block', textAlign: 'center', padding: '12px' }}>No events recorded for this match yet.</Text>
+                                                        ) : (
+                                                            <div className="live-timeline-scroll">
+                                                                {Array.isArray(timelineEvents) && timelineEvents.map((evt, idx) => {
+                                                                    const isConceded = evt.description === 'Goal Conceded';
+                                                                    const isDisallowed = evt.description === 'Opponent Goal Disallowed';
+                                                                    return (
+                                                                        <div key={idx} className="live-timeline-row">
+                                                                            <Tag color={evt.type === 'GOAL' ? 'orange' : evt.type === 'SUBSTITUTION' ? 'blue' : isConceded ? 'red' : isDisallowed ? 'volcano' : 'default'} style={{ minWidth: '46px', textAlign: 'center', margin: 0 }}>
+                                                                                {evt.matchTime}'
+                                                                            </Tag>
+                                                                            <span>
+                                                                                {evt.type === 'GOAL' ? '⚽' : evt.type === 'SUBSTITUTION' ? '🔄' : isConceded ? '🥅' : isDisallowed ? '❌' : 'ℹ️'}
+                                                                            </span>
+                                                                            <Text style={{ flex: 1 }}>{evt.description}</Text>
+                                                                        </div>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                        )}
+                                                    </Card>
+                                                </>
+                                            ),
+                                        },
+                                        {
+                                            key: 'lineup',
+                                            label: <span><TeamOutlined /> Starting XI ({lineupTargetKeys.length})</span>,
+                                            children: (
+                                                <Card size="small" className="live-panel-card">
+                                                    <Title level={5} style={{ marginTop: 0 }}><TeamOutlined /> Squad Selection & Starting XI</Title>
+                                                    <p style={{ color: '#64748b', fontSize: 13 }}>Allocate players registered to the academy into the starting lineup.</p>
+
+                                                    <Transfer
+                                                        className="match-lineup-transfer"
+                                                        dataSource={players.filter(p => p.status === 'ACTIVE' || !p.status).map(p => ({ key: String(p.id), title: `${p.firstName} ${p.lastName}` }))}
+                                                        titles={['Available Squad', 'Starting XI']}
+                                                        targetKeys={lineupTargetKeys}
+                                                        onChange={(nextTargetKeys: React.Key[]) => {
+                                                            setLineupTargetKeys(nextTargetKeys.map(String));
+                                                        }}
+                                                        render={item => item.title}
+                                                    />
+                                                    <Button type="primary" size="large" block onClick={handleUpdateLineup} style={{ marginTop: '14px' }}>
+                                                        Save and Commit Starting XI Team Sheet
+                                                    </Button>
+                                                </Card>
+                                            ),
+                                        },
+                                    ]}
+                                />
+                                </>
+                            );
+                        })()}
                         </div>
                     )
                 )}
@@ -1080,14 +1305,14 @@ export const MatchManagement: React.FC = () => {
                         Close Media Hub
                     </Button>
                 ]}
-                width={700}
+                width={isMobile ? '95%' : 700}
                 destroyOnClose
             >
                 {selectedMatchForMedia && (
                     <div style={{ marginTop: '16px' }}>
                         <Title level={4}>Upload Match Media Assets</Title>
-                        <Row gutter={16} style={{ marginBottom: '24px' }}>
-                            <Col span={12}>
+                        <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
+                            <Col xs={24} sm={12}>
                                 <div style={{ border: '1px dashed #d9d9d9', padding: '16px', borderRadius: '8px', textAlign: 'center', background: '#fafafa' }}>
                                     <Text strong style={{ display: 'block', marginBottom: '8px' }}>Add Match Photo</Text>
                                     <Upload
@@ -1101,7 +1326,7 @@ export const MatchManagement: React.FC = () => {
                                     </Upload>
                                 </div>
                             </Col>
-                            <Col span={12}>
+                            <Col xs={24} sm={12}>
                                 <div style={{ border: '1px dashed #d9d9d9', padding: '16px', borderRadius: '8px', textAlign: 'center', background: '#fafafa' }}>
                                     <Text strong style={{ display: 'block', marginBottom: '8px' }}>Add Match Video</Text>
                                     <Upload
@@ -1169,7 +1394,7 @@ export const MatchManagement: React.FC = () => {
                         Close Details
                     </Button>
                 ]}
-                width={800}
+                width={isMobile ? '95%' : 800}
                 destroyOnClose
             >
                 {selectedMatchForDetails && (
@@ -1271,7 +1496,7 @@ export const MatchManagement: React.FC = () => {
                                         ) : (
                                             <div style={{ maxHeight: '200px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                                 {selectedMatchForDetails.videoUrls.map((url, idx) => (
-                                                    <div key={idx} style={{ padding: '6px 12px', background: '#fafafa', borderRadius: '4px', display: 'flex', justify: 'space-between', alignItems: 'center' }}>
+                                                    <div key={idx} style={{ padding: '6px 12px', background: '#fafafa', borderRadius: '4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                         <Text ellipsis style={{ maxWidth: '60%', fontSize: '12px' }}>Clip #{idx + 1}</Text>
                                                         <Button size="small" type="link" href={url} target="_blank" rel="noopener noreferrer" icon={<VideoCameraOutlined />}>
                                                             Watch
