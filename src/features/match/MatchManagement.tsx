@@ -563,6 +563,12 @@ export const MatchManagement: React.FC = () => {
             )
         },
         {
+            title: 'Category',
+            dataIndex: 'categoryName',
+            key: 'categoryName',
+            render: (cat: string | null) => cat ? <Tag color="purple">{cat}</Tag> : <Text type="secondary">—</Text>
+        },
+        {
             title: 'Type',
             dataIndex: 'type',
             key: 'type',
@@ -667,6 +673,7 @@ export const MatchManagement: React.FC = () => {
                     dataSource={filteredMatches}
                     rowKey="id"
                     loading={loading}
+                    scroll={{ x: 'max-content' }}
                     pagination={{ pageSize: 10 }}
                 />
             </Card>
@@ -775,6 +782,7 @@ export const MatchManagement: React.FC = () => {
                                     <Col>
                                         <Space direction="vertical" size={4}>
                                             <Title level={4} style={{ margin: 0 }}>Fixture Information</Title>
+                                            <div><strong>Category:</strong> {selectedMatch.categoryName ? <Tag color="purple">{selectedMatch.categoryName}</Tag> : <Text type="secondary">Unassigned</Text>}</div>
                                             <div><strong>Match Type:</strong> <Tag color={selectedMatch.type === 'COMPETITIVE' ? 'volcano' : 'blue'}>{selectedMatch.type}</Tag></div>
                                             <div><strong>Date & Time:</strong> {selectedMatch.date} at {selectedMatch.time}</div>
                                             <div><strong>Venue:</strong> {selectedMatch.venue}</div>
@@ -831,7 +839,10 @@ export const MatchManagement: React.FC = () => {
                         <div>
                         {/* Live Score Display */}
                         <div style={{ textAlign: 'center', background: '#001529', color: '#fff', padding: '24px', borderRadius: '8px', marginBottom: '24px' }}>
-                            <Title level={3} style={{ color: '#fff', margin: 0 }}>LIVE SCOREBOARD</Title>
+                            <Space size={8} align="center">
+                                <Title level={3} style={{ color: '#fff', margin: 0 }}>LIVE SCOREBOARD</Title>
+                                {selectedMatch.categoryName && <Tag color="purple" style={{ margin: 0 }}>{selectedMatch.categoryName}</Tag>}
+                            </Space>
                             <div style={{ fontSize: '48px', fontWeight: 'bold', margin: '12px 0', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '20px' }}>
                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                                     <span style={{ fontSize: '12px', color: '#a0a0a0' }}>PFA ACADEMY</span>
@@ -1174,7 +1185,10 @@ export const MatchManagement: React.FC = () => {
                                     </span>
                                     <span>{selectedMatchForDetails.isHomeMatch ? selectedMatchForDetails.opponentName : 'PFA Academy'}</span>
                                 </div>
-                                <Space size="middle" style={{ fontSize: '13px', color: '#a0a0a0' }}>
+                                <Space size="middle" wrap style={{ fontSize: '13px', color: '#a0a0a0' }}>
+                                    {selectedMatchForDetails.categoryName && (
+                                        <Tag color="purple" style={{ margin: 0 }}>{selectedMatchForDetails.categoryName}</Tag>
+                                    )}
                                     <span><CalendarOutlined /> {selectedMatchForDetails.date} @ {selectedMatchForDetails.time}</span>
                                     <span><EnvironmentOutlined /> {selectedMatchForDetails.venue}</span>
                                     <span><TrophyOutlined /> {selectedMatchForDetails.type} Match</span>
