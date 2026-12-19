@@ -1,14 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { Modal, Tag } from 'antd';
 import {
   TrophyOutlined,
   EnvironmentOutlined,
   PhoneOutlined,
   MailOutlined,
   CheckCircleOutlined,
-  CalendarOutlined,
   TeamOutlined,
   SafetyCertificateOutlined,
   RightOutlined,
@@ -22,59 +19,8 @@ import {
 import pfaLogo from '../../assets/pfa-logo.jpg';
 import { normalizeRoles } from '../../utils/authRoles';
 import { PublicMatchCenter } from './PublicMatchCenter';
+import { PublicInformationHub } from './PublicInformationHub';
 import './LandingPage.scss';
-
-interface PublicAnnouncement {
-  id: number;
-  title: string;
-  summary: string | null;
-  content: string;
-  infoType: 'UPCOMING_MATCH' | 'RESUMPTION' | 'SUMMER_CAMP' | 'GENERAL_NOTICE' | string;
-  coverImageUrl: string | null;
-  publishAt: string;
-  attributes?: Record<string, any>;
-}
-
-const publicApi = axios.create({
-  baseURL: (import.meta as any).env?.VITE_API_BASE_URL || 'http://localhost:8080/api/v1',
-  timeout: 8000,
-});
-
-const FALLBACK_NEWS: PublicAnnouncement[] = [
-  {
-    id: -1,
-    title: 'Agbede Centre Now Open for New Registrations',
-    summary:
-      'Pioneers Football Academy has officially launched our second training branch at Agbede Centre alongside our flagship Owutu Centre.',
-    content:
-      'We are proud to welcome young athletes and families to Agbede Centre! With structured coaching across U10, U13, and U15 squads, affordable term tuition at ₦20,000, and full parent portal access, more players can now experience the Pioneers standard closer to home.',
-    infoType: 'GENERAL_NOTICE',
-    coverImageUrl: null,
-    publishAt: '2026-10-01T09:00:00Z',
-  },
-  {
-    id: -2,
-    title: 'Inter-Centre Special Training & Seasonal Camp',
-    summary:
-      'Bringing together athletes from Owutu Centre and Agbede Centre for joint tactical drills, friendly showcases, and holistic camp development.',
-    content:
-      'Throughout each academic session, Pioneers Football Academy hosts joint all-centre training sessions and seasonal training camps. Players from both Owutu and Agbede train side-by-side under our licensed coaching staff to test their skills and build brotherhood across the academy.',
-    infoType: 'SUMMER_CAMP',
-    coverImageUrl: null,
-    publishAt: '2026-10-10T09:00:00Z',
-  },
-  {
-    id: -3,
-    title: 'Digital Parent Portal & Seamless Onboarding Live',
-    summary:
-      'Parents can now complete registration online with an access key, view attendance, track match fixtures, and download official receipts.',
-    content:
-      'Our digital Parent Portal gives families full transparency into their child’s football journey—from upcoming training schedules and matchday lineups to termly invoices and instant printable payment receipts.',
-    infoType: 'RESUMPTION',
-    coverImageUrl: null,
-    publishAt: '2026-10-15T09:00:00Z',
-  },
-];
 
 const PROGRAMS = [
   {
@@ -167,24 +113,9 @@ const PILLARS = [
   },
 ];
 
-const getInfoTypeBadge = (infoType: string) => {
-  switch (infoType) {
-    case 'UPCOMING_MATCH':
-      return { label: 'Upcoming Match', color: 'volcano' };
-    case 'SUMMER_CAMP':
-      return { label: 'Academy Camp', color: 'purple' };
-    case 'RESUMPTION':
-      return { label: 'Resumption', color: 'blue' };
-    default:
-      return { label: 'Academy News', color: 'geekblue' };
-  }
-};
-
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [newsFeed, setNewsFeed] = useState<PublicAnnouncement[]>(FALLBACK_NEWS);
-  const [selectedArticle, setSelectedArticle] = useState<PublicAnnouncement | null>(null);
   const [liveMatchCount, setLiveMatchCount] = useState<number>(0);
 
   const authDestination = useMemo(() => {
@@ -205,44 +136,11 @@ export const LandingPage: React.FC = () => {
     return null;
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    publicApi
-      .get('/public/information-hub/feed', { params: { page: 0, size: 3 } })
-      .then((res) => {
-        if (!active) return;
-        const items = res.data?.body?.content || res.data?.content || [];
-        if (Array.isArray(items) && items.length > 0) {
-          setNewsFeed(items);
-        }
-      })
-      .catch(() => {
-        // Keep curated fallback news cleanly if backend is offline or unreachable
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const scrollToSection = (id: string) => {
     setMobileMenuOpen(false);
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
-
-  const formatNewsDate = (dateStr?: string) => {
-    if (!dateStr) return '';
-    try {
-      return new Date(dateStr).toLocaleDateString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      });
-    } catch {
-      return '';
     }
   };
 
@@ -625,55 +523,8 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* ─── LIVE NEWS & ANNOUNCEMENTS ─── */}
-      <section id="news" className="pfa-section pfa-section-alt">
-        <div className="pfa-container">
-          <div className="section-header centered">
-            <span className="section-eyebrow">INFORMATION HUB</span>
-            <h2>Latest News &amp; Announcements</h2>
-            <p>Stay up to date with match fixtures, term resumptions, camps, and official academy notices.</p>
-          </div>
-
-          <div className="news-grid">
-            {newsFeed.slice(0, 3).map((item) => {
-              const badge = getInfoTypeBadge(item.infoType);
-              return (
-                <article
-                  key={item.id}
-                  className="news-card"
-                  onClick={() => setSelectedArticle(item)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') setSelectedArticle(item);
-                  }}
-                >
-                  {item.coverImageUrl && (
-                    <div className="news-cover">
-                      <img src={item.coverImageUrl} alt={item.title} />
-                    </div>
-                  )}
-                  <div className="news-body">
-                    <div className="news-meta">
-                      <Tag color={badge.color} style={{ margin: 0, fontWeight: 600 }}>
-                        {badge.label}
-                      </Tag>
-                      <span className="news-date">
-                        <CalendarOutlined /> {formatNewsDate(item.publishAt)}
-                      </span>
-                    </div>
-                    <h3>{item.title}</h3>
-                    <p>{item.summary || item.content.slice(0, 140) + '...'}</p>
-                    <span className="news-read-more">
-                      Read Full Notice <RightOutlined />
-                    </span>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      {/* ─── LIVE INFORMATION MANAGEMENT NEWSROOM ─── */}
+      <PublicInformationHub />
 
       {/* ─── HOW ENROLLMENT WORKS ─── */}
       <section id="enroll" className="pfa-section pfa-enroll">
@@ -786,45 +637,6 @@ export const LandingPage: React.FC = () => {
           </div>
         </div>
       </footer>
-
-      {/* ─── FULL ANNOUNCEMENT MODAL ─── */}
-      <Modal
-        open={Boolean(selectedArticle)}
-        onCancel={() => setSelectedArticle(null)}
-        footer={null}
-        width={640}
-        destroyOnClose
-        title={
-          selectedArticle ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Tag color={getInfoTypeBadge(selectedArticle.infoType).color}>
-                  {getInfoTypeBadge(selectedArticle.infoType).label}
-                </Tag>
-                <span style={{ fontSize: 12, color: '#64748b', fontWeight: 400 }}>
-                  {formatNewsDate(selectedArticle.publishAt)}
-                </span>
-              </div>
-              <span>{selectedArticle.title}</span>
-            </div>
-          ) : null
-        }
-      >
-        {selectedArticle && (
-          <div style={{ paddingTop: 8 }}>
-            {selectedArticle.coverImageUrl && (
-              <img
-                src={selectedArticle.coverImageUrl}
-                alt={selectedArticle.title}
-                style={{ width: '100%', maxHeight: 280, objectFit: 'cover', borderRadius: 10, marginBottom: 16 }}
-              />
-            )}
-            <p style={{ fontSize: 15, lineHeight: 1.75, color: '#334155', whiteSpace: 'pre-line', margin: 0 }}>
-              {selectedArticle.content}
-            </p>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 };

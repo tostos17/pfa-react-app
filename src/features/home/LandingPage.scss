@@ -960,7 +960,257 @@
     }
   }
 
-  /* ─── NEWS SECTION ─── */
+  /* ─── NEWSROOM / INFORMATION HUB SECTION ─── */
+  .pfa-newsroom {
+    .newsroom-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-bottom: 28px;
+
+      h2 {
+        font-size: clamp(1.85rem, 3.2vw, 2.55rem);
+        font-weight: 800;
+        color: var(--pfa-navy);
+        margin: 0 0 10px;
+        line-height: 1.15;
+      }
+
+      p {
+        font-size: 15.5px;
+        color: var(--pfa-muted);
+        margin: 0;
+        max-width: 640px;
+        line-height: 1.6;
+      }
+    }
+
+    .newsroom-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .news-count-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #eff6ff;
+      color: var(--pfa-navy);
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .news-refresh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      color: var(--pfa-navy);
+      border: 1px solid var(--pfa-border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+
+      &:hover:not(:disabled) {
+        border-color: var(--pfa-navy);
+        background: #f8fafc;
+      }
+
+      &:disabled {
+        opacity: 0.65;
+        cursor: wait;
+      }
+    }
+
+    .news-filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+
+    .news-filter-pill {
+      background: #ffffff;
+      color: var(--pfa-muted);
+      border: 1px solid var(--pfa-border);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+
+      &:hover {
+        border-color: var(--pfa-navy);
+        color: var(--pfa-navy);
+      }
+
+      &.active {
+        background: var(--pfa-navy);
+        color: #ffffff;
+        border-color: var(--pfa-navy);
+      }
+    }
+
+    .news-featured-card {
+      background: #ffffff;
+      border: 1px solid var(--pfa-border);
+      border-left: 5px solid var(--pfa-crimson);
+      border-radius: 18px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr;
+      margin-bottom: 24px;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(10, 34, 64, 0.06);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+
+      &.has-cover {
+        grid-template-columns: 0.95fr 1.25fr;
+
+        @media (max-width: 820px) {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      &:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 18px 36px rgba(10, 34, 64, 0.1);
+
+        .news-read-more {
+          color: var(--pfa-crimson);
+        }
+      }
+
+      .featured-cover {
+        min-height: 240px;
+        max-height: 340px;
+        overflow: hidden;
+
+        img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+      }
+
+      .featured-body {
+        padding: 28px 30px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+
+        @media (max-width: 640px) {
+          padding: 22px 20px;
+        }
+      }
+
+      .meta-left-pills {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .featured-label {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        color: var(--pfa-crimson);
+        background: #fff1f2;
+        padding: 3px 10px;
+        border-radius: 999px;
+      }
+
+      h3 {
+        font-size: clamp(1.3rem, 2.2vw, 1.7rem);
+        font-weight: 800;
+        color: var(--pfa-navy);
+        margin: 0 0 12px;
+        line-height: 1.25;
+      }
+
+      .featured-excerpt {
+        font-size: 15px;
+        line-height: 1.7;
+        color: var(--pfa-muted);
+        margin: 0 0 16px;
+      }
+    }
+
+    .info-attr-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .info-attr-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #f1f5f9;
+      color: #1e293b;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 8px;
+
+      .anticon {
+        color: var(--pfa-navy);
+      }
+    }
+
+    .news-empty-box {
+      background: #ffffff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 16px;
+      padding: 44px 24px;
+      text-align: center;
+
+      .news-empty-icon {
+        font-size: 32px;
+        color: var(--pfa-navy);
+        margin-bottom: 12px;
+        opacity: 0.75;
+      }
+
+      h3 {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--pfa-navy);
+        margin: 0 0 8px;
+      }
+
+      p {
+        font-size: 14px;
+        color: var(--pfa-muted);
+        max-width: 480px;
+        margin: 0 auto 18px;
+        line-height: 1.6;
+      }
+    }
+
+    .news-load-more-row {
+      display: flex;
+      justify-content: center;
+      margin-top: 28px;
+    }
+  }
+
   .news-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -1936,6 +2186,57 @@
       font-weight: 600;
       color: #0f172a;
     }
+  }
+}
+
+/* Public Announcement Modal (rendered in Ant Design portal) */
+.public-news-modal-body {
+  padding-top: 8px;
+
+  .modal-cover-img {
+    width: 100%;
+    max-height: 290px;
+    object-fit: cover;
+    border-radius: 12px;
+    margin-bottom: 16px;
+  }
+
+  .modal-summary {
+    font-size: 15px;
+    font-weight: 600;
+    color: #0a2240;
+    background: #f8fafc;
+    border-left: 3px solid #d9232a;
+    padding: 10px 14px;
+    border-radius: 0 8px 8px 0;
+    margin: 0 0 14px;
+    line-height: 1.55;
+  }
+
+  .info-attr-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .info-attr-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #eff6ff;
+    color: #0a2240;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 8px;
+  }
+
+  .modal-content-text {
+    font-size: 15px;
+    line-height: 1.75;
+    color: #334155;
+    white-space: pre-line;
   }
 }
 
