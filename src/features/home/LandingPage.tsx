@@ -21,6 +21,7 @@ import {
 } from '@ant-design/icons';
 import pfaLogo from '../../assets/pfa-logo.jpg';
 import { normalizeRoles } from '../../utils/authRoles';
+import { PublicMatchCenter } from './PublicMatchCenter';
 import './LandingPage.scss';
 
 interface PublicAnnouncement {
@@ -184,6 +185,7 @@ export const LandingPage: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [newsFeed, setNewsFeed] = useState<PublicAnnouncement[]>(FALLBACK_NEWS);
   const [selectedArticle, setSelectedArticle] = useState<PublicAnnouncement | null>(null);
+  const [liveMatchCount, setLiveMatchCount] = useState<number>(0);
 
   const authDestination = useMemo(() => {
     const token = localStorage.getItem('pfa_token');
@@ -267,6 +269,10 @@ export const LandingPage: React.FC = () => {
           </a>
 
           <nav className="navbar-links" aria-label="Primary Navigation">
+            <button type="button" onClick={() => scrollToSection('matches')} className="nav-matches-btn">
+              {liveMatchCount > 0 && <span className="nav-live-dot" aria-label="Live match in progress" />}
+              Matches
+            </button>
             <button type="button" onClick={() => scrollToSection('about')}>About</button>
             <button type="button" onClick={() => scrollToSection('programs')}>Programs</button>
             <button type="button" onClick={() => scrollToSection('centres')}>Centres</button>
@@ -317,6 +323,9 @@ export const LandingPage: React.FC = () => {
         {/* Mobile Dropdown Navigation */}
         {mobileMenuOpen && (
           <div className="mobile-nav-drawer">
+            <button type="button" onClick={() => scrollToSection('matches')}>
+              {liveMatchCount > 0 ? `🔴 Match Center (${liveMatchCount} Live)` : 'Match Center & Live Scores'}
+            </button>
             <button type="button" onClick={() => scrollToSection('about')}>About the Academy</button>
             <button type="button" onClick={() => scrollToSection('programs')}>Youth Programs</button>
             <button type="button" onClick={() => scrollToSection('centres')}>Our Centres</button>
@@ -465,6 +474,9 @@ export const LandingPage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* ─── MATCHDAY CENTER & LIVE SCORES ─── */}
+      <PublicMatchCenter onLiveCountChange={setLiveMatchCount} />
 
       {/* ─── ABOUT SECTION ─── */}
       <section id="about" className="pfa-section pfa-about">
@@ -740,6 +752,7 @@ export const LandingPage: React.FC = () => {
           <div className="footer-links-col">
             <h4>Quick Links</h4>
             <ul>
+              <li><button type="button" onClick={() => scrollToSection('matches')}>Match Center &amp; Live Scores</button></li>
               <li><button type="button" onClick={() => scrollToSection('about')}>About Pioneers</button></li>
               <li><button type="button" onClick={() => scrollToSection('programs')}>Youth Pathways</button></li>
               <li><button type="button" onClick={() => scrollToSection('centres')}>Owutu &amp; Agbede Centres</button></li>
