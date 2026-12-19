@@ -1712,6 +1712,58 @@
       }
     }
 
+    .live-scorers-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 9px 13px;
+    }
+
+    .live-scorers-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #fde68a;
+      flex-shrink: 0;
+    }
+
+    .live-scorers-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .live-scorer-pill {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 12.5px;
+      color: #ffffff;
+
+      strong {
+        font-weight: 600;
+      }
+
+      .live-scorer-min {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #fde68a;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
     .live-spotlight-footer {
       display: flex;
       justify-content: space-between;
@@ -1977,6 +2029,63 @@
       padding: 6px 14px;
       border-radius: 10px;
       white-space: nowrap;
+    }
+
+    .match-scorers-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-left: 3px solid var(--pfa-crimson);
+      border-radius: 10px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+
+      .scorers-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--pfa-navy);
+      }
+
+      .scorer-ball {
+        font-size: 12px;
+        line-height: 1;
+      }
+
+      .scorers-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .scorer-chip {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 5px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 3px 9px;
+        font-size: 12.5px;
+        line-height: 1.35;
+      }
+
+      .scorer-name {
+        font-weight: 600;
+        color: var(--pfa-navy);
+      }
+
+      .scorer-minutes {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: var(--pfa-crimson);
+        font-variant-numeric: tabular-nums;
+      }
     }
 
     .fixture-details {

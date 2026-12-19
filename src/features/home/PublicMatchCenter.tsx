@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { Modal, Spin, Tag } from 'antd';
 import {
@@ -43,6 +43,16 @@ interface TimelineEvent {
   type: string;
   matchTime: string;
   description: string;
+  scorerName?: string;
+  playerName?: string;
+  isOwnGoal?: boolean;
+  isPenalty?: boolean;
+  isFreekick?: boolean;
+}
+
+interface GroupedGoalScorer {
+  scorer: string;
+  goals: { minute: string; tag?: 'P' | 'FK' }[];
 }
 
 interface LineupPlayer {
@@ -118,13 +128,103 @@ const formatKickoffTime = (timeStr?: string) => {
   return `${hour12}:${m} ${suffix}`;
 };
 
+const getPfaScore = (match: PublicMatch): number =>
+  match.isHomeMatch ? match.homeTeamScore : match.awayTeamScore;
+
 const getPfaOutcome = (match: PublicMatch): { label: string; tone: 'win' | 'draw' | 'loss' } => {
-  const pfaScore = match.isHomeMatch ? match.homeTeamScore : match.awayTeamScore;
+  const pfaScore = getPfaScore(match);
   const oppScore = match.isHomeMatch ? match.awayTeamScore : match.homeTeamScore;
   if (pfaScore > oppScore) return { label: 'WIN', tone: 'win' };
   if (pfaScore < oppScore) return { label: 'LOSS', tone: 'loss' };
   return { label: 'DRAW', tone: 'draw' };
 };
+
+const formatGoalMinute = (rawTime?: string | null): string => {
+  if (!rawTime) return '';
+  const cleaned = String(rawTime).trim().replace(/'+$/, '');
+  return cleaned ? `${cleaned}'` : '';
+};
+
+const extractTimelineList = (raw: unknown): TimelineEvent[] => {
+  if (Array.isArray(raw)) return raw as TimelineEvent[];
+  if (!raw || typeof raw !== 'object') return [];
+  const obj = raw as { timeline?: unknown; body?: unknown };
+  if (obj.body && typeof obj.body === 'object' && !Array.isArray(obj.body)) {
+    const bodyTimeline = (obj.body as { timeline?: unknown }).timeline;
+    if (Array.isArray(bodyTimeline)) return bodyTimeline as TimelineEvent[];
+  }
+  if (Array.isArray(obj.timeline)) return obj.timeline as TimelineEvent[];
+  if (Array.isArray(obj.body)) return obj.body as TimelineEvent[];
+  return [];
+};
+
+const extractPfaGoalScorers = (events: TimelineEvent[]): GroupedGoalScorer[] => {
+  const grouped = new Map<string, GroupedGoalScorer>();
+
+  for (const evt of events) {
+    if (!evt) continue;
+    const typeUpper = (evt.type || '').toUpperCase();
+    const rawDesc = (evt.description || '').trim();
+    const descLower = rawDesc.toLowerCase();
+
+    if (typeUpper !== 'GOAL') continue;
+    if (
+      descLower === 'goal conceded' ||
+      descLower === 'opponent goal disallowed' ||
+      descLower.includes('conceded') ||
+      descLower.includes('disallowed') ||
+      evt.isOwnGoal === true ||
+      /\bown[\s-]*goal\b|\(og\)/i.test(rawDesc)
+    ) {
+      continue;
+    }
+
+    let tag: 'P' | 'FK' | undefined;
+    if (evt.isPenalty === true || /\bpenalty\b|\(pen\.?\)|\(p\)/i.test(rawDesc)) {
+      tag = 'P';
+    } else if (evt.isFreekick === true || /\bfree[\s-]*kick\b|\(fk\)/i.test(rawDesc)) {
+      tag = 'FK';
+    }
+
+    let scorerName = (evt.scorerName || evt.playerName || '').trim();
+    if (!scorerName) {
+      scorerName = rawDesc
+        .replace(/^[^\p{L}\p{N}#]+/u, '')
+        .replace(/\s*\((?:pen(?:alty)?\.?|p|free[\s-]*kick|fk|open\s*play|regular|goal|pfa)\)/gi, '')
+        .replace(/\s*\(\d+(?:\s*\+\s*\d+)?'?\)\s*$/, '')
+        .replace(/^(?:(?:penalty|pen|free[\s-]*kick|fk)\s+)?goal(?:\s+scored)?(?:\s+by|\s*[:\-!]\s*|\s+)/i, '')
+        .replace(/\s+at\s+\d+(?:\s*\+\s*\d+)?'?$/i, '')
+        .replace(/\s+scored(?:\s+a(?:\s+(?:penalty|free[\s-]*kick))?\s+goal)?$/i, '')
+        .replace(/\s*[-–—]\s*(?:pen(?:alty)?|free[\s-]*kick|open\s*play|regular)$/i, '')
+        .replace(/^#\d+\s+/, '')
+        .trim();
+    }
+
+    if (!scorerName || /^goal$/i.test(scorerName)) {
+      scorerName = rawDesc || 'PFA Scorer';
+    }
+
+    const minute = formatGoalMinute(evt.matchTime);
+    const key = scorerName.toLowerCase();
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.goals.push({ minute, tag });
+    } else {
+      grouped.set(key, {
+        scorer: scorerName,
+        goals: [{ minute, tag }],
+      });
+    }
+  }
+
+  return Array.from(grouped.values());
+};
+
+const formatScorerMinutes = (goals: GroupedGoalScorer['goals']): string =>
+  goals
+    .map((g) => [g.minute, g.tag ? `(${g.tag})` : ''].filter(Boolean).join(' '))
+    .filter(Boolean)
+    .join(', ');
 
 const getTimelineIcon = (evt: TimelineEvent) => {
   if (evt.type === 'GOAL') return '⚽';
@@ -153,8 +253,15 @@ export const PublicMatchCenter: React.FC<PublicMatchCenterProps> = ({ onLiveCoun
   const [lineup, setLineup] = useState<LineupPlayer[]>([]);
   const [loadingDetails, setLoadingDetails] = useState<boolean>(false);
 
+  // PFA goal scorers keyed by match ID (fetched from match timeline)
+  const [scorersByMatchId, setScorersByMatchId] = useState<Record<number, GroupedGoalScorer[]>>({});
+  const fetchedEndedIdsRef = useRef<Set<number>>(new Set());
+
   const fetchMatches = useCallback(async (isManual = false) => {
-    if (isManual) setRefreshing(true);
+    if (isManual) {
+      setRefreshing(true);
+      fetchedEndedIdsRef.current.clear();
+    }
     try {
       const res = await publicApi.get('/matches');
       const data = res.data;
@@ -194,6 +301,8 @@ export const PublicMatchCenter: React.FC<PublicMatchCenterProps> = ({ onLiveCoun
         .sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`)),
     [matches]
   );
+
+  const visibleRecentResults = useMemo(() => recentResults.slice(0, 6), [recentResults]);
 
   const selectedMatch = useMemo(
     () => matches.find((m) => m.id === selectedMatchId) || null,
@@ -235,6 +344,56 @@ export const PublicMatchCenter: React.FC<PublicMatchCenterProps> = ({ onLiveCoun
     return () => window.clearInterval(tickId);
   }, [liveMatches.length]);
 
+  // Fetch PFA goal scorers for live matches and visible recent results where PFA scored
+  useEffect(() => {
+    const targets = [...liveMatches, ...visibleRecentResults].filter((m) => {
+      if (getPfaScore(m) <= 0) return false;
+      if (m.ended && fetchedEndedIdsRef.current.has(m.id)) return false;
+      return true;
+    });
+
+    if (targets.length === 0) return;
+
+    let cancelled = false;
+
+    const loadScorers = async () => {
+      const results = await Promise.allSettled(
+        targets.map(async (match) => {
+          const res = await publicApi.get(`/matches/${match.id}/timeline`);
+          const events = extractTimelineList(res.data);
+          return {
+            matchId: match.id,
+            ended: match.ended,
+            scorers: extractPfaGoalScorers(events),
+          };
+        })
+      );
+
+      if (cancelled) return;
+
+      const updates: Record<number, GroupedGoalScorer[]> = {};
+      for (const item of results) {
+        if (item.status === 'fulfilled') {
+          const { matchId, ended, scorers } = item.value;
+          updates[matchId] = scorers;
+          if (ended) {
+            fetchedEndedIdsRef.current.add(matchId);
+          }
+        }
+      }
+
+      if (Object.keys(updates).length > 0) {
+        setScorersByMatchId((prev) => ({ ...prev, ...updates }));
+      }
+    };
+
+    loadScorers();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [liveMatches, visibleRecentResults, lastUpdated]);
+
   const fetchMatchDetails = useCallback(async (matchId: number, silent = false) => {
     if (!silent) setLoadingDetails(true);
     try {
@@ -244,8 +403,12 @@ export const PublicMatchCenter: React.FC<PublicMatchCenterProps> = ({ onLiveCoun
       ]);
 
       if (timelineRes.status === 'fulfilled') {
-        const tData = timelineRes.value.data?.body?.timeline || timelineRes.value.data?.timeline || [];
-        setTimeline(Array.isArray(tData) ? tData : []);
+        const tData = extractTimelineList(timelineRes.value.data);
+        setTimeline(tData);
+        setScorersByMatchId((prev) => ({
+          ...prev,
+          [matchId]: extractPfaGoalScorers(tData),
+        }));
       }
       if (lineupRes.status === 'fulfilled') {
         const lData = lineupRes.value.data?.body || lineupRes.value.data || [];
@@ -282,6 +445,7 @@ export const PublicMatchCenter: React.FC<PublicMatchCenterProps> = ({ onLiveCoun
         : match.status === 'SECOND_HALF'
           ? '2nd Half'
           : '1st Half';
+    const pfaScorers = getPfaScore(match) > 0 ? scorersByMatchId[match.id] || [] : [];
 
     return (
       <div key={match.id} className="live-spotlight-card">
@@ -315,6 +479,25 @@ export const PublicMatchCenter: React.FC<PublicMatchCenterProps> = ({ onLiveCoun
             <strong>{awayTeam}</strong>
           </div>
         </div>
+
+        {pfaScorers.length > 0 && (
+          <div className="live-scorers-strip" aria-label="Pioneers Football Academy goal scorers">
+            <span className="live-scorers-label">
+              <span aria-hidden="true">⚽</span> PFA Scorers
+            </span>
+            <div className="live-scorers-list">
+              {pfaScorers.map((item) => {
+                const mins = formatScorerMinutes(item.goals);
+                return (
+                  <span key={item.scorer} className="live-scorer-pill">
+                    <strong>{item.scorer}</strong>
+                    {mins && <span className="live-scorer-min">{mins}</span>}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="live-spotlight-footer">
           <div className="match-venue-line">
@@ -488,10 +671,11 @@ export const PublicMatchCenter: React.FC<PublicMatchCenterProps> = ({ onLiveCoun
           </div>
         ) : (
           <div className="match-cards-grid">
-            {recentResults.slice(0, 6).map((match) => {
+            {visibleRecentResults.map((match) => {
               const homeTeam = match.isHomeMatch ? 'Pioneers FA' : match.opponentName;
               const awayTeam = match.isHomeMatch ? match.opponentName : 'Pioneers FA';
               const outcome = getPfaOutcome(match);
+              const pfaScorers = getPfaScore(match) > 0 ? scorersByMatchId[match.id] || [] : [];
               return (
                 <article
                   key={match.id}
@@ -528,6 +712,25 @@ export const PublicMatchCenter: React.FC<PublicMatchCenterProps> = ({ onLiveCoun
                       <strong>{awayTeam}</strong>
                     </div>
                   </div>
+
+                  {pfaScorers.length > 0 && (
+                    <div className="match-scorers-box" aria-label="Pioneers Football Academy goal scorers">
+                      <span className="scorers-label">
+                        <span className="scorer-ball" aria-hidden="true">⚽</span> PFA Goal Scorers
+                      </span>
+                      <div className="scorers-list">
+                        {pfaScorers.map((item) => {
+                          const mins = formatScorerMinutes(item.goals);
+                          return (
+                            <span key={item.scorer} className="scorer-chip">
+                              <strong className="scorer-name">{item.scorer}</strong>
+                              {mins && <span className="scorer-minutes">{mins}</span>}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="fixture-details">
                     <span><CalendarOutlined /> {formatMatchDate(match.date)}</span>
