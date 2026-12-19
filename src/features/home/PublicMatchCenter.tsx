@@ -43,6 +43,7 @@ interface TimelineEvent {
   type: string;
   matchTime: string;
   description: string;
+  primaryPlayerName?: string | null;
   scorerName?: string;
   playerName?: string;
   isOwnGoal?: boolean;
@@ -186,7 +187,7 @@ const extractPfaGoalScorers = (events: TimelineEvent[]): GroupedGoalScorer[] => 
       tag = 'FK';
     }
 
-    let scorerName = (evt.scorerName || evt.playerName || '').trim();
+    let scorerName = (evt.primaryPlayerName || evt.scorerName || evt.playerName || '').trim();
     if (!scorerName) {
       scorerName = rawDesc
         .replace(/^[^\p{L}\p{N}#]+/u, '')
@@ -232,10 +233,22 @@ const getTimelineIcon = (evt: TimelineEvent) => {
   if (evt.type === 'CARD_YELLOW') return '🟨';
   if (evt.type === 'CARD_RED') return '🟥';
   if (evt.type === 'CORNER') return '🚩';
-  if (evt.type === 'FREEKICK') return '🎯';
+  if (evt.type === 'FREEKICK') return '🦶';
+  if (evt.type === 'SHOT_ON_TARGET') return '🎯';
+  if (evt.type === 'MISSED_CHANCE') return '💨';
+  if (evt.type === 'MISSED_PENALTY') return '🚫';
   if (evt.description === 'Goal Conceded') return '🥅';
   if (evt.description === 'Opponent Goal Disallowed') return '❌';
   return '📣';
+};
+
+const getTimelineTagColor = (evt: TimelineEvent) => {
+  if (evt.type === 'GOAL') return 'orange';
+  if (evt.type === 'SHOT_ON_TARGET') return 'green';
+  if (evt.type === 'MISSED_PENALTY') return 'magenta';
+  if (evt.type === 'MISSED_CHANCE' || evt.type === 'CARD_YELLOW') return 'gold';
+  if (evt.type === 'CARD_RED' || evt.description === 'Goal Conceded') return 'red';
+  return 'blue';
 };
 
 export const PublicMatchCenter: React.FC<PublicMatchCenterProps> = ({ onLiveCountChange }) => {
@@ -809,7 +822,7 @@ export const PublicMatchCenter: React.FC<PublicMatchCenterProps> = ({ onLiveCoun
                   <div className="modal-timeline-list">
                     {timeline.map((evt, idx) => (
                       <div key={idx} className="modal-timeline-item">
-                        <Tag color={evt.type === 'GOAL' ? 'orange' : evt.description === 'Goal Conceded' ? 'red' : 'blue'} style={{ margin: 0, minWidth: 44, textAlign: 'center' }}>
+                        <Tag color={getTimelineTagColor(evt)} style={{ margin: 0, minWidth: 44, textAlign: 'center' }}>
                           {evt.matchTime}&apos;
                         </Tag>
                         <span>{getTimelineIcon(evt)}</span>

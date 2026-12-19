@@ -14,8 +14,25 @@ import { apiClient } from '../../config/axios';
 import './MatchManagement.scss';
 
 const { Text, Title } = Typography;
-const { Option } = Select;
+const { Option, OptGroup } = Select;
 const { useBreakpoint } = Grid;
+
+const getTimelineEventMeta = (evt: any): { icon: string; color: string } => {
+    const type = String(evt?.type || '').toUpperCase();
+    const desc = String(evt?.description || '');
+    if (type === 'GOAL') return { icon: '⚽', color: 'orange' };
+    if (type === 'SUBSTITUTION') return { icon: '🔄', color: 'blue' };
+    if (type === 'CARD_YELLOW') return { icon: '🟨', color: 'gold' };
+    if (type === 'CARD_RED') return { icon: '🟥', color: 'red' };
+    if (type === 'CORNER') return { icon: '🚩', color: 'geekblue' };
+    if (type === 'FREEKICK') return { icon: '🦶', color: 'cyan' };
+    if (type === 'SHOT_ON_TARGET') return { icon: '🎯', color: 'green' };
+    if (type === 'MISSED_CHANCE') return { icon: '💨', color: 'gold' };
+    if (type === 'MISSED_PENALTY') return { icon: '🚫', color: 'magenta' };
+    if (desc === 'Goal Conceded') return { icon: '🥅', color: 'red' };
+    if (desc === 'Opponent Goal Disallowed') return { icon: '❌', color: 'volcano' };
+    return { icon: 'ℹ️', color: 'default' };
+};
 
 // Models matching backend MatchResponseDTO
 interface MatchResponseDTO {
@@ -100,6 +117,8 @@ export const MatchManagement: React.FC = () => {
     // Backend API Integrations
     const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
     const [lineupPlayers, setLineupPlayers] = useState<any[]>([]);
+    const [activePitchPlayers, setActivePitchPlayers] = useState<any[]>([]);
+    const [substitutedOutIds, setSubstitutedOutIds] = useState<number[]>([]);
     const [timelineEvents, setTimelineEvents] = useState<any[]>([]);
     const [loadingTimeline, setLoadingTimeline] = useState<boolean>(false);
 
@@ -225,16 +244,41 @@ export const MatchManagement: React.FC = () => {
     const fetchLineupDetails = async (matchId: number) => {
         try {
             const res = await apiClient.get<any>(`/matches/${matchId}/lineup/details`);
+            let loaded: any[] = [];
             if (Array.isArray(res.data)) {
-                setLineupPlayers(res.data);
+                loaded = res.data;
             } else if (res.data && typeof res.data === 'object' && Array.isArray((res.data as any).body)) {
-                setLineupPlayers((res.data as any).body);
-            } else {
-                setLineupPlayers([]);
+                loaded = (res.data as any).body;
+            }
+            setLineupPlayers(loaded);
+            if (loaded.length > 0) {
+                setLineupTargetKeys(loaded.map((p: any) => String(p.id)));
             }
         } catch (err) {
             console.error("Failed to fetch starting lineup squad details.");
             setLineupPlayers([]);
+        }
+    };
+
+    const fetchActiveLineup = async (matchId: number) => {
+        try {
+            const res = await apiClient.get<any>(`/matches/${matchId}/lineup/active`);
+            const data = res.data?.body || res.data;
+            if (data && Array.isArray(data.onPitchPlayers)) {
+                setActivePitchPlayers(data.onPitchPlayers);
+                setSubstitutedOutIds(
+                    Array.isArray(data.substitutedOutPlayerIds)
+                        ? data.substitutedOutPlayerIds.map((id: any) => Number(id))
+                        : []
+                );
+            } else {
+                setActivePitchPlayers([]);
+                setSubstitutedOutIds([]);
+            }
+        } catch (err) {
+            console.error("Failed to fetch active on-pitch lineup details.");
+            setActivePitchPlayers([]);
+            setSubstitutedOutIds([]);
         }
     };
 
@@ -346,16 +390,25 @@ export const MatchManagement: React.FC = () => {
         setSelectedMatch(match);
         setGoalMode('SCORED');
         setGoalType('REGULAR');
+        setGoalScorerId(null);
+        setSubPlayerInId(null);
+        setSubPlayerOutId(null);
+        setIncidentPlayerId(null);
         setLiveControlTab('updates');
         setLineupTargetKeys(match.startingLineupPlayerIds?.map(String) || []);
+        setActivePitchPlayers([]);
+        setSubstitutedOutIds([]);
         setIsLiveControlOpen(true);
         fetchTimeline(match.id);
         fetchLineupDetails(match.id);
+        fetchActiveLineup(match.id);
     };
 
     const openLineupConfigurator = (match: MatchResponseDTO) => {
         setSelectedMatch(match);
         setLineupTargetKeys(match.startingLineupPlayerIds?.map(String) || []);
+        setActivePitchPlayers([]);
+        setSubstitutedOutIds([]);
         setIsLiveControlOpen(true);
         fetchLineupDetails(match.id);
         setTimelineEvents([]);
@@ -367,7 +420,10 @@ export const MatchManagement: React.FC = () => {
             const playerIds = lineupTargetKeys.map(Number);
             const res = await apiClient.put<any>(`/matches/${selectedMatch.id}/lineup`, playerIds);
             setSelectedMatch(res.data?.body || res.data);
-            fetchLineupDetails(selectedMatch.id);
+            await Promise.all([
+                fetchLineupDetails(selectedMatch.id),
+                fetchActiveLineup(selectedMatch.id)
+            ]);
             message.success("Starting XI updated successfully!");
         } catch (err) {
             message.error("Failed to commit lineup configuration.");
@@ -497,12 +553,19 @@ export const MatchManagement: React.FC = () => {
             });
             message.success("Substitution recorded successfully!");
 
-            // Reload match and timeline
+            // Reload match, timeline, and active on-pitch squad
             const res = await apiClient.get<any>(`/matches/${selectedMatch.id}`);
             setSelectedMatch(res.data?.body || res.data);
-            fetchTimeline(selectedMatch.id);
-            fetchLineupDetails(selectedMatch.id);
+            await Promise.all([
+                fetchTimeline(selectedMatch.id),
+                fetchLineupDetails(selectedMatch.id),
+                fetchActiveLineup(selectedMatch.id)
+            ]);
             fetchMatches();
+
+            // Clear stale player selections if the subbed-off player was selected
+            if (goalScorerId === subPlayerOutId) setGoalScorerId(null);
+            if (incidentPlayerId === subPlayerOutId) setIncidentPlayerId(null);
 
             // Reset inputs
             setSubPlayerInId(null);
@@ -518,24 +581,49 @@ export const MatchManagement: React.FC = () => {
         if (!selectedMatch) return;
         setSubmittingIncident(true);
         try {
+            const minute = eventTime || tickerTime || '0';
             if (incidentType === 'YELLOW_CARD' || incidentType === 'RED_CARD') {
                 const card = incidentType === 'YELLOW_CARD' ? 'YELLOW' : 'RED';
-                let url = `/matches/${selectedMatch.id}/cards?cardType=${card}&team=${incidentTeam}&matchTime=${eventTime}`;
+                let url = `/matches/${selectedMatch.id}/cards?cardType=${card}&team=${incidentTeam}&matchTime=${encodeURIComponent(minute)}`;
                 if (incidentPlayerId && incidentTeam === 'HOME') {
                     url += `&playerId=${incidentPlayerId}`;
                 }
                 await apiClient.post(url);
                 message.success(`${card === 'YELLOW' ? 'Yellow' : 'Red'} card logged successfully!`);
             } else if (incidentType === 'CORNER') {
-                await apiClient.post(`/matches/${selectedMatch.id}/corners?team=${incidentTeam}&matchTime=${eventTime}`);
+                let url = `/matches/${selectedMatch.id}/corners?team=${incidentTeam}&matchTime=${encodeURIComponent(minute)}`;
+                if (incidentPlayerId && incidentTeam === 'HOME') {
+                    url += `&takerPlayerId=${incidentPlayerId}`;
+                }
+                await apiClient.post(url);
                 message.success("Corner kick logged successfully!");
             } else if (incidentType === 'FREEKICK') {
-                let url = `/matches/${selectedMatch.id}/freekicks?team=${incidentTeam}&matchTime=${eventTime}`;
+                let url = `/matches/${selectedMatch.id}/freekicks?team=${incidentTeam}&matchTime=${encodeURIComponent(minute)}`;
                 if (incidentPlayerId && incidentTeam === 'HOME') {
                     url += `&takerPlayerId=${incidentPlayerId}`;
                 }
                 await apiClient.post(url);
                 message.success("Freekick logged successfully!");
+            } else if (
+                incidentType === 'MISSED_PENALTY' ||
+                incidentType === 'MISSED_CHANCE' ||
+                incidentType === 'SHOT_ON_TARGET'
+            ) {
+                const payload: Record<string, any> = {
+                    eventType: incidentType,
+                    team: incidentTeam,
+                    matchTime: minute
+                };
+                if (incidentPlayerId && incidentTeam === 'HOME') {
+                    payload.playerId = incidentPlayerId;
+                }
+                await apiClient.post(`/matches/${selectedMatch.id}/events`, payload);
+                const labelMap: Record<string, string> = {
+                    MISSED_PENALTY: 'Missed penalty',
+                    MISSED_CHANCE: 'Missed chance',
+                    SHOT_ON_TARGET: 'Shot on target'
+                };
+                message.success(`${labelMap[incidentType]} logged successfully!`);
             }
             
             // Reload match and timeline
@@ -915,9 +1003,18 @@ export const MatchManagement: React.FC = () => {
                             const homeLabel = selectedMatch.isHomeMatch ? 'PFA Academy' : selectedMatch.opponentName;
                             const awayLabel = selectedMatch.isHomeMatch ? selectedMatch.opponentName : 'PFA Academy';
                             const opponentScore = selectedMatch.isHomeMatch ? selectedMatch.awayTeamScore : selectedMatch.homeTeamScore;
-                            const scorerPool = Array.isArray(lineupPlayers) && lineupPlayers.length > 0
-                                ? lineupPlayers
-                                : players.filter((p) => p.status === 'ACTIVE' || !p.status);
+                            const activeRoster = players.filter((p) => p.status === 'ACTIVE' || !p.status);
+                            const onPitchSquad = Array.isArray(activePitchPlayers) && activePitchPlayers.length > 0
+                                ? activePitchPlayers
+                                : (Array.isArray(lineupPlayers) ? lineupPlayers : []);
+                            const hasConfiguredLineup = onPitchSquad.length > 0;
+                            const onPitchIds = new Set(onPitchSquad.map((p: any) => Number(p.id)));
+                            const subbedOutSet = new Set(substitutedOutIds.map(Number));
+                            const benchPool = hasConfiguredLineup
+                                ? activeRoster.filter((p) => !onPitchIds.has(Number(p.id)))
+                                : activeRoster;
+                            const scorerPool = hasConfiguredLineup ? onPitchSquad : activeRoster;
+                            const isCardIncident = incidentType === 'YELLOW_CARD' || incidentType === 'RED_CARD';
 
                             return (
                                 <>
@@ -1040,7 +1137,7 @@ export const MatchManagement: React.FC = () => {
                                                                         <>
                                                                             <div>
                                                                                 <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: 4 }}>
-                                                                                    Scorer Player{lineupPlayers.length === 0 ? ' (Full Squad)' : ''}:
+                                                                                    Scorer Player{hasConfiguredLineup ? ' (On Pitch)' : ' (Full Squad)'}:
                                                                                 </Text>
                                                                                 <Select
                                                                                     placeholder="Choose scorer"
@@ -1053,7 +1150,7 @@ export const MatchManagement: React.FC = () => {
                                                                                 >
                                                                                     {scorerPool.map((p: any) => (
                                                                                         <Option key={p.id} value={p.id}>
-                                                                                            {p.jerseyNumber ? `#${p.jerseyNumber} ` : ''}{p.firstName} {p.lastName}
+                                                                                            {p.jerseyNumber ? `#${p.jerseyNumber} ` : ''}{p.firstName} {p.lastName}{p.isSubstitute ? ' (Sub)' : ''}
                                                                                         </Option>
                                                                                     ))}
                                                                                 </Select>
@@ -1125,7 +1222,7 @@ export const MatchManagement: React.FC = () => {
                                                             <Card size="small" className="live-panel-card" title={<span><SwapOutlined style={{ color: '#1890ff' }} /> Log Player Substitution</span>}>
                                                                 <Space direction="vertical" size={10} style={{ width: '100%' }}>
                                                                     <div>
-                                                                        <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: 4 }}>Outgoing Player (Off):</Text>
+                                                                        <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: 4 }}>Outgoing Player (Off — Currently On Pitch):</Text>
                                                                         <Select 
                                                                             placeholder="Select player leaving" 
                                                                             style={{ width: '100%' }}
@@ -1134,19 +1231,21 @@ export const MatchManagement: React.FC = () => {
                                                                             showSearch
                                                                             optionFilterProp="children"
                                                                         >
-                                                                            {Array.isArray(lineupPlayers) && lineupPlayers.length > 0 ? (
-                                                                                lineupPlayers.map(p => (
-                                                                                    <Option key={p.id} value={p.id}>#{p.jerseyNumber || '?'} {p.firstName} {p.lastName} (Starting XI)</Option>
+                                                                            {hasConfiguredLineup ? (
+                                                                                onPitchSquad.map((p: any) => (
+                                                                                    <Option key={p.id} value={p.id}>
+                                                                                        {p.jerseyNumber ? `#${p.jerseyNumber} ` : ''}{p.firstName} {p.lastName} ({p.isSubstitute ? 'Sub In' : 'Starter'})
+                                                                                    </Option>
                                                                                 ))
                                                                             ) : (
-                                                                                Array.isArray(players) && players.map(p => (
+                                                                                activeRoster.map(p => (
                                                                                     <Option key={p.id} value={p.id}>{p.firstName} {p.lastName}</Option>
                                                                                 ))
                                                                             )}
                                                                         </Select>
                                                                     </div>
                                                                     <div>
-                                                                        <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: 4 }}>Incoming Player (On):</Text>
+                                                                        <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: 4 }}>Incoming Player (On — Bench / Available):</Text>
                                                                         <Select 
                                                                             placeholder="Select player entering" 
                                                                             style={{ width: '100%' }}
@@ -1155,17 +1254,11 @@ export const MatchManagement: React.FC = () => {
                                                                             showSearch
                                                                             optionFilterProp="children"
                                                                         >
-                                                                            {Array.isArray(lineupPlayers) && lineupPlayers.length > 0 ? (
-                                                                                players
-                                                                                    .filter(p => !lineupPlayers.some(lp => lp.id === p.id))
-                                                                                    .map(p => (
-                                                                                        <Option key={p.id} value={p.id}>{p.firstName} {p.lastName}</Option>
-                                                                                    ))
-                                                                            ) : (
-                                                                                Array.isArray(players) && players.map(p => (
-                                                                                    <Option key={p.id} value={p.id}>{p.firstName} {p.lastName}</Option>
-                                                                                ))
-                                                                            )}
+                                                                            {benchPool.map(p => (
+                                                                                <Option key={p.id} value={p.id}>
+                                                                                    {p.jerseyNumber ? `#${p.jerseyNumber} ` : ''}{p.firstName} {p.lastName}{subbedOutSet.has(Number(p.id)) ? ' (Subbed Off)' : ''}
+                                                                                </Option>
+                                                                            ))}
                                                                         </Select>
                                                                     </div>
                                                                     <div className="inline-field-row">
@@ -1189,30 +1282,67 @@ export const MatchManagement: React.FC = () => {
                                                                     <Option value="RED_CARD">Red Card</Option>
                                                                     <Option value="CORNER">Corner Kick</Option>
                                                                     <Option value="FREEKICK">Freekick</Option>
+                                                                    <Option value="SHOT_ON_TARGET">Shot (On Target)</Option>
+                                                                    <Option value="MISSED_CHANCE">Missed Chance</Option>
+                                                                    <Option value="MISSED_PENALTY">Missed Penalty</Option>
                                                                 </Select>
                                                             </Col>
                                                             <Col xs={24} sm={12} md={6}>
                                                                 <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: '4px' }}>Team:</Text>
-                                                                <Select value={incidentTeam} onChange={setIncidentTeam} style={{ width: '100%' }}>
+                                                                <Select
+                                                                    value={incidentTeam}
+                                                                    onChange={(val) => {
+                                                                        setIncidentTeam(val);
+                                                                        if (val === 'AWAY') setIncidentPlayerId(null);
+                                                                    }}
+                                                                    style={{ width: '100%' }}
+                                                                >
                                                                     <Option value="HOME">PFA Academy</Option>
                                                                     <Option value="AWAY">{selectedMatch.opponentName}</Option>
                                                                 </Select>
                                                             </Col>
                                                             <Col xs={24} sm={12} md={6}>
-                                                                <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: '4px' }}>Player (PFA only):</Text>
+                                                                <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: '4px' }}>
+                                                                    {incidentType === 'CORNER' || incidentType === 'FREEKICK'
+                                                                        ? 'Taker (PFA only):'
+                                                                        : 'Player (PFA only):'}
+                                                                </Text>
                                                                 <Select 
-                                                                    placeholder="Select player"
+                                                                    placeholder={incidentType === 'CORNER' || incidentType === 'FREEKICK' ? 'Select taker' : 'Select player'}
                                                                     style={{ width: '100%' }}
                                                                     value={incidentPlayerId || undefined}
                                                                     onChange={setIncidentPlayerId}
-                                                                    disabled={incidentTeam === 'AWAY' || (incidentType !== 'YELLOW_CARD' && incidentType !== 'RED_CARD' && incidentType !== 'FREEKICK')}
+                                                                    disabled={incidentTeam === 'AWAY'}
                                                                     allowClear
                                                                     showSearch
                                                                     optionFilterProp="children"
                                                                 >
-                                                                    {Array.isArray(players) && players.map(p => (
-                                                                        <Option key={p.id} value={p.id}>{p.firstName} {p.lastName}</Option>
-                                                                    ))}
+                                                                    {hasConfiguredLineup && isCardIncident ? (
+                                                                        <>
+                                                                            <OptGroup label="On Pitch">
+                                                                                {onPitchSquad.map((p: any) => (
+                                                                                    <Option key={p.id} value={p.id}>
+                                                                                        {p.jerseyNumber ? `#${p.jerseyNumber} ` : ''}{p.firstName} {p.lastName}{p.isSubstitute ? ' (Sub)' : ''}
+                                                                                    </Option>
+                                                                                ))}
+                                                                            </OptGroup>
+                                                                            {benchPool.length > 0 && (
+                                                                                <OptGroup label="Bench / Squad">
+                                                                                    {benchPool.map((p) => (
+                                                                                        <Option key={p.id} value={p.id}>
+                                                                                            {p.jerseyNumber ? `#${p.jerseyNumber} ` : ''}{p.firstName} {p.lastName}
+                                                                                        </Option>
+                                                                                    ))}
+                                                                                </OptGroup>
+                                                                            )}
+                                                                        </>
+                                                                    ) : (
+                                                                        (hasConfiguredLineup ? onPitchSquad : activeRoster).map((p: any) => (
+                                                                            <Option key={p.id} value={p.id}>
+                                                                                {p.jerseyNumber ? `#${p.jerseyNumber} ` : ''}{p.firstName} {p.lastName}{p.isSubstitute ? ' (Sub)' : ''}
+                                                                            </Option>
+                                                                        ))
+                                                                    )}
                                                                 </Select>
                                                             </Col>
                                                             <Col xs={12} sm={6} md={3}>
@@ -1235,16 +1365,13 @@ export const MatchManagement: React.FC = () => {
                                                         ) : (
                                                             <div className="live-timeline-scroll">
                                                                 {Array.isArray(timelineEvents) && timelineEvents.map((evt, idx) => {
-                                                                    const isConceded = evt.description === 'Goal Conceded';
-                                                                    const isDisallowed = evt.description === 'Opponent Goal Disallowed';
+                                                                    const meta = getTimelineEventMeta(evt);
                                                                     return (
                                                                         <div key={idx} className="live-timeline-row">
-                                                                            <Tag color={evt.type === 'GOAL' ? 'orange' : evt.type === 'SUBSTITUTION' ? 'blue' : isConceded ? 'red' : isDisallowed ? 'volcano' : 'default'} style={{ minWidth: '46px', textAlign: 'center', margin: 0 }}>
+                                                                            <Tag color={meta.color} style={{ minWidth: '46px', textAlign: 'center', margin: 0 }}>
                                                                                 {evt.matchTime}'
                                                                             </Tag>
-                                                                            <span>
-                                                                                {evt.type === 'GOAL' ? '⚽' : evt.type === 'SUBSTITUTION' ? '🔄' : isConceded ? '🥅' : isDisallowed ? '❌' : 'ℹ️'}
-                                                                            </span>
+                                                                            <span>{meta.icon}</span>
                                                                             <Text style={{ flex: 1 }}>{evt.description}</Text>
                                                                         </div>
                                                                     );
@@ -1447,14 +1574,11 @@ export const MatchManagement: React.FC = () => {
                                         ) : (
                                             <div style={{ maxHeight: '250px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                                 {detailTimeline.map((evt: any, index: number) => {
-                                                    const isConceded = evt.description === 'Goal Conceded';
-                                                    const isDisallowed = evt.description === 'Opponent Goal Disallowed';
+                                                    const meta = getTimelineEventMeta(evt);
                                                     return (
                                                         <div key={index} style={{ padding: '8px', borderRadius: '4px', background: '#fafafa', display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
                                                             <span style={{ fontWeight: 'bold', minWidth: '40px', color: '#1890ff' }}>{evt.matchTime}'</span>
-                                                            <span style={{ fontSize: '16px' }}>
-                                                                {evt.type === 'GOAL' ? '⚽' : evt.type === 'SUBSTITUTION' ? '🔄' : isConceded ? '⚠️ ⚽' : isDisallowed ? '❌ ⚽' : 'ℹ️'}
-                                                            </span>
+                                                            <span style={{ fontSize: '16px' }}>{meta.icon}</span>
                                                             <Text style={{ fontSize: '13px' }}>{evt.description}</Text>
                                                         </div>
                                                     );
