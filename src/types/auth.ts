@@ -19,4 +19,6 @@ export interface LoginResponse {
   requirePasswordChange: boolean;
   centreId?: number | null;
   centreName?: string | null;
+  sessionTimeoutMs?: number;
+  sessionExpiresAt?: number;
 }

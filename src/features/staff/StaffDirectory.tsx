@@ -12,6 +12,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { apiClient } from '../../config/axios';
 import { hasAnyRole } from '../../utils/authRoles';
+import { getAuthUser } from '../../utils/authSession';
 import { StaffFormDrawer } from './StaffFormDrawer';
 import { StaffDetailsModal } from './StaffDetailsModal';
 import { getCentreTagColor } from '../../context/CentreContext';
@@ -49,14 +50,8 @@ export const StaffDirectory: React.FC<StaffDirectoryProps> = ({ openCreateOnLoad
     const [activeTab, setActiveTab] = useState<string>('all');
 
     const isAdmin = useMemo(() => {
-        const userRaw = localStorage.getItem('pfa_user');
-        if (!userRaw) return false;
-        try {
-            const user = JSON.parse(userRaw);
-            return hasAnyRole(user?.roles, ['ROLE_ADMIN', 'ADMIN']);
-        } catch {
-            return false;
-        }
+        const user = getAuthUser();
+        return user ? hasAnyRole(user?.roles, ['ROLE_ADMIN', 'ADMIN']) : false;
     }, []);
 
     // Drawer and Modal State

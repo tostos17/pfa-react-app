@@ -1,6 +1,7 @@
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ForcePasswordGuard } from './components/ForcePasswordGuard';
+import { SessionInactivityManager } from './components/SessionInactivityManager';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { LoginView } from './features/auth/LoginView';
 import { ChangePasswordView } from './features/auth/ChangePasswordView';
@@ -32,6 +33,9 @@ const UnauthorizedView = () => (
 );
 
 const router = createBrowserRouter([
+  {
+    element: <SessionInactivityManager />,
+    children: [
   // Public Access Routes
   {
     path: '/',
@@ -166,6 +170,8 @@ const router = createBrowserRouter([
       },
       // Fallback route inside authentication window
       { path: '*', element: <Navigate to="/" replace /> }
+    ],
+  },
     ],
   },
 ]);

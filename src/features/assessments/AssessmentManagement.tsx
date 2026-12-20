@@ -41,6 +41,7 @@ import { apiClient } from '../../config/axios';
 import { extractBackendError } from '../../config/errorExtractor';
 import { useCentre, getCentreTagColor } from '../../context/CentreContext';
 import { hasAnyRole } from '../../utils/authRoles';
+import { getAuthUser } from '../../utils/authSession';
 import pfaLogo from '../../assets/pfa-logo.jpg';
 import './AssessmentManagement.scss';
 
@@ -181,14 +182,7 @@ const computeLiveSummary = (values: Partial<Record<ScoreFieldKey, number>>) => {
 export const AssessmentManagement: React.FC = () => {
   const { centres, selectedCentreId, setSelectedCentreId, isCrossCentre, userCentreId, userCentreName } = useCentre();
 
-  const currentUser = useMemo(() => {
-    try {
-      const raw = localStorage.getItem('pfa_user');
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  }, []);
+  const currentUser = useMemo(() => getAuthUser(), []);
 
   const canDelete = useMemo(
     () => hasAnyRole(currentUser?.roles, ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ADMIN', 'DIRECTOR']),

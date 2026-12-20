@@ -13,6 +13,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { apiClient } from '../../config/axios';
 import { hasAnyRole } from '../../utils/authRoles';
+import { getAuthUser } from '../../utils/authSession';
 import { useCentre, getCentreTagColor } from '../../context/CentreContext';
 import dayjs from 'dayjs';
 import './TrainingManagement.scss';
@@ -79,14 +80,7 @@ export const TrainingManagement: React.FC = () => {
     const watchedLocationType = Form.useWatch('locationType', form);
 
     // Authenticated User & Roles
-    const currentUser = useMemo(() => {
-        try {
-            const raw = localStorage.getItem('pfa_user');
-            return raw ? JSON.parse(raw) : null;
-        } catch {
-            return null;
-        }
-    }, []);
+    const currentUser = useMemo(() => getAuthUser(), []);
 
     const isAdminOrDirector = useMemo(() => {
         return hasAnyRole(currentUser?.roles, ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ADMIN', 'DIRECTOR']);

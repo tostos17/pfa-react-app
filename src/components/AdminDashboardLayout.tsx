@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { terminateSession } from '../utils/authSession';
 import './AdminDashboardLayout.scss';
 
 export const AdminDashboardLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -23,9 +24,8 @@ export const AdminDashboardLayout: React.FC<{ children: React.ReactNode }> = ({ 
           <button onClick={() => setCollapsed(!collapsed)}>{collapsed ? '▶' : '◀'}</button>
           <div className="admin-user">
             <div>Academy Administrator</div>
-            <button onClick={() => {
-              localStorage.removeItem('pfa_token');
-              localStorage.removeItem('pfa_user');
+            <button onClick={async () => {
+              await terminateSession({ callBackend: true, redirectToLogin: false });
               navigate('/login');
             }}>
               Logout

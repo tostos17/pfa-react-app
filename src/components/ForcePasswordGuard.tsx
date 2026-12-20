@@ -1,14 +1,12 @@
 import React from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
-import type { AuthUser } from '../types/auth';
+import { getAuthToken, getAuthUser } from '../utils/authSession';
 
 export const ForcePasswordGuard: React.FC = () => {
-  const token = localStorage.getItem('pfa_token');
-  const userRaw = localStorage.getItem('pfa_user');
+  const token = getAuthToken();
+  const user = getAuthUser();
 
-  if (!token || !userRaw) return <Navigate to="/login" replace />;
-  
-  const user: AuthUser = JSON.parse(userRaw);
-  
+  if (!token || !user) return <Navigate to="/login" replace />;
+
   return user.requirePasswordChange ? <Outlet /> : <Navigate to="/dashboard" replace />;
 };

@@ -236,6 +236,7 @@ const getTimelineIcon = (evt: TimelineEvent) => {
   if (evt.type === 'CORNER') return '🚩';
   if (evt.type === 'FREEKICK') return '🦶';
   if (evt.type === 'SHOT_ON_TARGET') return '🎯';
+  if (evt.type === 'SAVE') return '🧤';
   if (evt.type === 'MISSED_CHANCE') return '💨';
   if (evt.type === 'MISSED_PENALTY') return '🚫';
   if (evt.description === 'Goal Conceded') return '🥅';
@@ -246,6 +247,7 @@ const getTimelineIcon = (evt: TimelineEvent) => {
 const getTimelineTagColor = (evt: TimelineEvent) => {
   if (evt.type === 'GOAL') return 'orange';
   if (evt.type === 'SHOT_ON_TARGET') return 'green';
+  if (evt.type === 'SAVE') return 'purple';
   if (evt.type === 'MISSED_PENALTY') return 'magenta';
   if (evt.type === 'MISSED_CHANCE' || evt.type === 'CARD_YELLOW') return 'gold';
   if (evt.type === 'CARD_RED' || evt.description === 'Goal Conceded') return 'red';

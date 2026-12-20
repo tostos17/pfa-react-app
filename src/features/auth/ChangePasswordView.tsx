@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../config/axios';
 import { notify } from '../../config/notifications';
-import type { AuthUser } from '../../types/auth';
+import { getAuthUser, updateAuthUser } from '../../utils/authSession';
 
 export const ChangePasswordView: React.FC = () => {
   const [oldPassword, setOldPassword] = useState('');
@@ -33,12 +33,11 @@ export const ChangePasswordView: React.FC = () => {
         newPassword,
       });
 
-      const userRaw = localStorage.getItem('pfa_user');
+      const user = getAuthUser();
       let targetPath = '/dashboard';
-      if (userRaw) {
-        const user: AuthUser = JSON.parse(userRaw);
+      if (user) {
         user.requirePasswordChange = false;
-        localStorage.setItem('pfa_user', JSON.stringify(user));
+        updateAuthUser(user);
         const roles = user.roles || [];
         if (roles.includes('ROLE_PLAYER')) targetPath = '/portal/player';
         else if (roles.includes('ROLE_PARENT')) targetPath = '/portal/parent';

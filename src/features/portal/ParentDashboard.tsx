@@ -3,6 +3,7 @@ import { Card, Avatar, Tag, Row, Col, Typography, Spin, Timeline, Alert, Table, 
 import { UserOutlined, CalendarOutlined, TrophyOutlined, WalletOutlined, FileTextOutlined, UserAddOutlined } from '@ant-design/icons';
 import { apiClient } from '../../config/axios';
 import { LogoutButton } from '../auth/LogoutButton';
+import { getAuthToken } from '../../utils/authSession';
 import { RegisterChildDrawer } from './RegisterChildDrawer';
 import { getCentreTagColor } from '../../context/CentreContext';
 import { PortalAssessmentsPanel } from '../assessments/PortalAssessmentsPanel';
@@ -234,7 +235,8 @@ export const ParentDashboard: React.FC = () => {
                 return (
                     <a
                         onClick={() => {
-                            const token = localStorage.getItem('pfa_token');
+                            const token = getAuthToken();
+                            if (!token) return;
                             const url = `${apiClient.defaults.baseURL || 'http://localhost:8080/api/v1'}${record.receiptUrl}?token=${token}`;
                             window.open(url, '_blank');
                         }}

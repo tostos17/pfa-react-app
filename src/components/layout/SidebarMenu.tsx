@@ -2,8 +2,8 @@ import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { menuConfiguration } from '../../config/menuConfig';
 import type { MenuItem } from '../../config/menuConfig';
-import type { AuthUser } from '../../types/auth';
 import { normalizeRoles, hasAnyRole } from '../../utils/authRoles';
+import { getAuthUser } from '../../utils/authSession';
 import './DashboardLayout.scss';
 
 interface SidebarMenuProps {
@@ -54,8 +54,7 @@ const renderMenuItems = (items: MenuItem[], navigate: ReturnType<typeof useNavig
 export const SidebarMenu: React.FC<SidebarMenuProps> = ({ onSelect }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const userRaw = localStorage.getItem('pfa_user');
-  const user: AuthUser | null = userRaw ? JSON.parse(userRaw) : null;
+  const user = getAuthUser();
   const userRoles = normalizeRoles(user?.roles);
   const authorizedItems = filterMenuItems(menuConfiguration, userRoles);
 

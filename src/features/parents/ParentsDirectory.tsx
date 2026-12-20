@@ -8,6 +8,7 @@ import { ParentFormDrawer } from './ParentFormDrawer';
 import { GenerateAccessKeyModal } from '../onboarding/GenerateAccessKeyModal';
 import { ConsentFormModal } from '../onboarding/ConsentFormModal';
 import { hasAnyRole } from '../../utils/authRoles';
+import { getAuthUser } from '../../utils/authSession';
 import './ParentsDirectory.scss';
 
 const { Text } = Typography;
@@ -42,25 +43,13 @@ export const ParentsDirectory: React.FC<ParentsDirectoryProps> = ({ openCreateOn
   const location = useLocation();
 
   const isAdmin = React.useMemo(() => {
-    const userRaw = localStorage.getItem('pfa_user');
-    if (!userRaw) return false;
-    try {
-      const user = JSON.parse(userRaw);
-      return hasAnyRole(user.roles, ['ROLE_ADMIN', 'ADMIN']);
-    } catch {
-      return false;
-    }
+    const user = getAuthUser();
+    return user ? hasAnyRole(user.roles, ['ROLE_ADMIN', 'ADMIN']) : false;
   }, []);
 
   const isDirector = React.useMemo(() => {
-    const userRaw = localStorage.getItem('pfa_user');
-    if (!userRaw) return false;
-    try {
-      const user = JSON.parse(userRaw);
-      return hasAnyRole(user.roles, ['ROLE_DIRECTOR', 'DIRECTOR']);
-    } catch {
-      return false;
-    }
+    const user = getAuthUser();
+    return user ? hasAnyRole(user.roles, ['ROLE_DIRECTOR', 'DIRECTOR']) : false;
   }, []);
 
   const [pagination, setPagination] = useState<TablePaginationConfig>({

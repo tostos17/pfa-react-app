@@ -18,6 +18,7 @@ import {
 } from '@ant-design/icons';
 import pfaLogo from '../../assets/pfa-logo.jpg';
 import { normalizeRoles } from '../../utils/authRoles';
+import { getAuthToken, getAuthUser } from '../../utils/authSession';
 import { PublicMatchCenter } from './PublicMatchCenter';
 import { PublicInformationHub } from './PublicInformationHub';
 import './LandingPage.scss';
@@ -119,11 +120,10 @@ export const LandingPage: React.FC = () => {
   const [liveMatchCount, setLiveMatchCount] = useState<number>(0);
 
   const authDestination = useMemo(() => {
-    const token = localStorage.getItem('pfa_token');
-    const userRaw = localStorage.getItem('pfa_user');
-    if (!token || !userRaw) return null;
+    const token = getAuthToken();
+    const user = getAuthUser();
+    if (!token || !user) return null;
     try {
-      const user = JSON.parse(userRaw);
       const roles = normalizeRoles(user?.roles);
       if (roles.includes('ROLE_PLAYER')) return { path: '/portal/player', label: 'Player Portal' };
       if (roles.includes('ROLE_PARENT')) return { path: '/portal/parent', label: 'Parent Portal' };

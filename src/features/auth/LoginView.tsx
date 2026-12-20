@@ -4,6 +4,7 @@ import { apiClient } from '../../config/axios';
 import type { LoginResponse } from '../../types/auth';
 import { notify } from '../../config/notifications';
 import { normalizeRoles } from '../../utils/authRoles';
+import { setAuthSession } from '../../utils/authSession';
 import pfaLogo from '../../assets/pfa-logo.jpg';
 import './LoginView.scss';
 
@@ -25,13 +26,12 @@ export const LoginView: React.FC = () => {
         password,
       });
 
-      const { token, ...user } = response.data.body;
+      const { token, sessionTimeoutMs, sessionExpiresAt: _sessionExpiresAt, ...user } = response.data.body;
       const normalizedUser = {
         ...user,
         roles: normalizeRoles(user.roles),
       };
-      localStorage.setItem('pfa_token', token);
-      localStorage.setItem('pfa_user', JSON.stringify(normalizedUser));
+      setAuthSession(token, normalizedUser, sessionTimeoutMs);
       notify.success('Authorized successfully.');
 
       if (normalizedUser.requirePasswordChange) {

@@ -29,6 +29,7 @@ const getTimelineEventMeta = (evt: any): { icon: string; color: string } => {
     if (type === 'SHOT_ON_TARGET') return { icon: '🎯', color: 'green' };
     if (type === 'MISSED_CHANCE') return { icon: '💨', color: 'gold' };
     if (type === 'MISSED_PENALTY') return { icon: '🚫', color: 'magenta' };
+    if (type === 'SAVE') return { icon: '🧤', color: 'purple' };
     if (desc === 'Goal Conceded') return { icon: '🥅', color: 'red' };
     if (desc === 'Opponent Goal Disallowed') return { icon: '❌', color: 'volcano' };
     return { icon: 'ℹ️', color: 'default' };
@@ -621,7 +622,8 @@ export const MatchManagement: React.FC = () => {
             } else if (
                 incidentType === 'MISSED_PENALTY' ||
                 incidentType === 'MISSED_CHANCE' ||
-                incidentType === 'SHOT_ON_TARGET'
+                incidentType === 'SHOT_ON_TARGET' ||
+                incidentType === 'SAVE'
             ) {
                 const payload: Record<string, any> = {
                     eventType: incidentType,
@@ -635,7 +637,8 @@ export const MatchManagement: React.FC = () => {
                 const labelMap: Record<string, string> = {
                     MISSED_PENALTY: 'Missed penalty',
                     MISSED_CHANCE: 'Missed chance',
-                    SHOT_ON_TARGET: 'Shot on target'
+                    SHOT_ON_TARGET: 'Shot on target',
+                    SAVE: 'Save'
                 };
                 message.success(`${labelMap[incidentType]} logged successfully!`);
             }
@@ -1330,6 +1333,7 @@ export const MatchManagement: React.FC = () => {
                                                                     <Option value="CORNER">Corner Kick</Option>
                                                                     <Option value="FREEKICK">Freekick</Option>
                                                                     <Option value="SHOT_ON_TARGET">Shot (On Target)</Option>
+                                                                    <Option value="SAVE">Save</Option>
                                                                     <Option value="MISSED_CHANCE">Missed Chance</Option>
                                                                     <Option value="MISSED_PENALTY">Missed Penalty</Option>
                                                                 </Select>
@@ -1352,10 +1356,18 @@ export const MatchManagement: React.FC = () => {
                                                                 <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: '4px' }}>
                                                                     {incidentType === 'CORNER' || incidentType === 'FREEKICK'
                                                                         ? 'Taker (PFA only):'
-                                                                        : 'Player (PFA only):'}
+                                                                        : incidentType === 'SAVE'
+                                                                            ? 'Goalkeeper / Player (PFA only):'
+                                                                            : 'Player (PFA only):'}
                                                                 </Text>
                                                                 <Select 
-                                                                    placeholder={incidentType === 'CORNER' || incidentType === 'FREEKICK' ? 'Select taker' : 'Select player'}
+                                                                    placeholder={
+                                                                        incidentType === 'CORNER' || incidentType === 'FREEKICK'
+                                                                            ? 'Select taker'
+                                                                            : incidentType === 'SAVE'
+                                                                                ? 'Select goalkeeper / player'
+                                                                                : 'Select player'
+                                                                    }
                                                                     style={{ width: '100%' }}
                                                                     value={incidentPlayerId || undefined}
                                                                     onChange={setIncidentPlayerId}

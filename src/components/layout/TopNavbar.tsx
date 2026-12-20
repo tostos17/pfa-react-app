@@ -4,14 +4,9 @@ import { BankOutlined } from '@ant-design/icons';
 import { LogoutButton } from '../../features/auth/LogoutButton';
 import { SidebarMenu } from './SidebarMenu';
 import { getRoleLabel } from '../../utils/authRoles';
+import { getAuthUser } from '../../utils/authSession';
 import { useCentre, getCentreTagColor } from '../../context/CentreContext';
 import './DashboardLayout.scss';
-
-interface AuthUser {
-  username: string;
-  fullName?: string;
-  roles: string[];
-}
 
 interface TopNavbarProps {
   collapsed?: boolean;
@@ -32,8 +27,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ collapsed, onToggleCollaps
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const userRaw = localStorage.getItem('pfa_user');
-  const user: AuthUser | null = userRaw ? JSON.parse(userRaw) : null;
+  const user = getAuthUser();
   const displayRole = getRoleLabel(user?.roles?.[0]);
   const { centres, selectedCentreId, setSelectedCentreId, isCrossCentre, userCentreName } = useCentre();
 

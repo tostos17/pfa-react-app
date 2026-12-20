@@ -1,4 +1,10 @@
 import axios from 'axios';
+import {
+  getAuthToken,
+  getRawAuthToken,
+  touchSessionActivity,
+  terminateSession,
+} from '../utils/authSession';
 
 // Vite reads the .env file variable here. Fallback defaults to localhost if undefined.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
@@ -13,9 +19,10 @@ export const apiClient = axios.create({
 // Automatically inject Bearer Token into requests
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('pfa_token');
+    const token = getAuthToken();
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
+      touchSessionActivity();
     }
     return config;
   },
@@ -24,14 +31,27 @@ apiClient.interceptors.request.use(
   }
 );
 
-// Intercept global response failures (e.g., 401 Unauthorized)
+// Intercept global response failures (e.g., 401 Unauthorized / expired session)
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (getRawAuthToken()) {
+      touchSessionActivity();
+    }
+    return response;
+  },
   (error) => {
-    if (error.response && error.response.status === 401) {
-      localStorage.removeItem('pfa_token');
-      localStorage.removeItem('pfa_user');
-      window.location.href = '/login';
+    const requestUrl: string = error?.config?.url || '';
+    const isAuthAttempt = requestUrl.includes('/auth/login') || requestUrl.includes('/auth/logout');
+
+    if (error.response && error.response.status === 401 && !isAuthAttempt) {
+      const hadSession = Boolean(getRawAuthToken());
+      void terminateSession({
+        callBackend: false,
+        notifyMessage: hadSession
+          ? error.response?.data?.message || 'Your session expired due to inactivity. Please sign in again.'
+          : undefined,
+        redirectToLogin: true,
+      });
     }
     return Promise.reject(error);
   }

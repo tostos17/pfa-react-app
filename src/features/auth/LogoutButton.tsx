@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { notify } from '../../config/notifications';
 import { Modal } from 'antd';
+import { terminateSession } from '../../utils/authSession';
 import './LogoutButton.scss';
 
 interface LogoutButtonProps {
@@ -18,10 +18,12 @@ export const LogoutButton: React.FC<LogoutButtonProps> = ({
 }) => {
   const navigate = useNavigate();
 
-  const performLogout = () => {
-    localStorage.removeItem('pfa_token');
-    localStorage.removeItem('pfa_user');
-    notify.info('Session terminated successfully.');
+  const performLogout = async () => {
+    await terminateSession({
+      callBackend: true,
+      notifyMessage: 'Session terminated successfully.',
+      redirectToLogin: false,
+    });
     navigate('/login', { replace: true });
   };
 
@@ -33,7 +35,7 @@ export const LogoutButton: React.FC<LogoutButtonProps> = ({
       okType: 'danger',
       cancelText: 'Cancel',
       onOk() {
-        performLogout();
+        return performLogout();
       },
     });
   };

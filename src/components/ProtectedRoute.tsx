@@ -1,21 +1,19 @@
 import React from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
-import type { AuthUser } from '../types/auth';
 import { hasAnyRole } from '../utils/authRoles';
+import { getAuthToken, getAuthUser } from '../utils/authSession';
 
 interface ProtectedRouteProps {
   allowedRoles?: string[];
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) => {
-  const token = localStorage.getItem('pfa_token');
-  const userRaw = localStorage.getItem('pfa_user');
-  
-  if (!token || !userRaw) {
+  const token = getAuthToken();
+  const user = getAuthUser();
+
+  if (!token || !user) {
     return <Navigate to="/login" replace />;
   }
-
-  const user: AuthUser = JSON.parse(userRaw);
 
   // 1. Force Password Change Interception
   if (user.requirePasswordChange) {

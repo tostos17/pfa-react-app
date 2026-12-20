@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { apiClient } from '../config/axios';
 import { hasAnyRole } from '../utils/authRoles';
+import { getAuthUser } from '../utils/authSession';
 
 export interface CentreDTO {
   id: number;
@@ -49,9 +50,8 @@ export const CentreProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const authInfo = useMemo(() => {
     try {
-      const raw = localStorage.getItem('pfa_user');
-      if (!raw) return { isCrossCentre: false, userCentreId: null as number | null, userCentreName: null as string | null };
-      const user = JSON.parse(raw);
+      const user = getAuthUser();
+      if (!user) return { isCrossCentre: false, userCentreId: null as number | null, userCentreName: null as string | null };
       const isCrossCentre = hasAnyRole(user?.roles, ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ADMIN', 'DIRECTOR']);
       const userCentreId = user?.centreId ? Number(user.centreId) : null;
       const userCentreName = user?.centreName || null;
