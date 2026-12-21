@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
+import { trackEvent } from '../../utils/analytics';
 import { Modal, Spin, Tag } from 'antd';
 import {
   CalendarOutlined,
@@ -436,6 +437,7 @@ export const PublicMatchCenter: React.FC<PublicMatchCenterProps> = ({ onLiveCoun
   }, []);
 
   const openMatchModal = (match: PublicMatch) => {
+    trackEvent(match.isLive && !match.ended ? 'LIVE_MATCH_VIEW' : 'MATCH_CENTER_OPEN');
     setSelectedMatchId(match.id);
     setTimeline([]);
     setLineup([]);

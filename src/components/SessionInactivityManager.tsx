@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { AnalyticsTracker } from './AnalyticsTracker';
 import {
   getRawAuthToken,
   isSessionInactive,
@@ -125,5 +126,10 @@ export const SessionInactivityManager: React.FC = () => {
     };
   }, [location.pathname]);
 
-  return <Outlet />;
+  return (
+    <>
+      <AnalyticsTracker />
+      <Outlet />
+    </>
+  );
 };

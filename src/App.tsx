@@ -16,6 +16,8 @@ import { PlayerRoster } from './features/players/PlayerRoster';
 import { FinanceLedger } from './features/finance/FinanceLedger'; // ◄ 1. Import your ledger component here
 import { InvoicesPage } from './features/finance/InvoicesPage';
 import { InformationHubAdmin } from './features/admin/InformationHubAdmin';
+import { CarouselManager } from './features/admin/CarouselManager';
+import { WebsiteAnalytics } from './features/admin/WebsiteAnalytics';
 import { MatchManagement } from './features/match/MatchManagement';
 import { TrainingManagement } from './features/training/TrainingManagement';
 import { PlayerDashboard } from './features/portal/PlayerDashboard';
@@ -133,6 +135,10 @@ const router = createBrowserRouter([
                 element: <CentresManagement />,
               },
               {
+                path: '/settings/analytics',
+                element: <WebsiteAnalytics />,
+              },
+              {
                 path: '/finance/ledger', 
                 element: <FinanceLedger />,
               },
@@ -155,6 +161,10 @@ const router = createBrowserRouter([
               {
                 path: '/info/news', 
                 element: <InformationHubAdmin />,
+              },
+              {
+                path: '/info/carousel',
+                element: <CarouselManager />,
               },
               {
                 path: '/staff/view',

@@ -21,6 +21,7 @@ import { normalizeRoles } from '../../utils/authRoles';
 import { getAuthToken, getAuthUser } from '../../utils/authSession';
 import { PublicMatchCenter } from './PublicMatchCenter';
 import { PublicInformationHub } from './PublicInformationHub';
+import { PublicCarousel } from './PublicCarousel';
 import './LandingPage.scss';
 
 const PROGRAMS = [
@@ -372,6 +373,9 @@ export const LandingPage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* ─── EVENTS & HOLIDAY BANNERS CAROUSEL ─── */}
+      <PublicCarousel onNavigateSection={scrollToSection} />
 
       {/* ─── MATCHDAY CENTER & LIVE SCORES ─── */}
       <PublicMatchCenter onLiveCountChange={setLiveMatchCount} />

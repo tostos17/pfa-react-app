@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import {
     Table, Card, Tag, Select, Button, Space, Typography, message,
-    Modal, Form, Input, Row, Col, DatePicker, TimePicker, Badge, Tabs, Drawer, InputNumber, Divider, Transfer, Upload, Spin, Segmented, Grid
+    Modal, Form, Input, Row, Col, DatePicker, TimePicker, Badge, Tabs, Drawer, InputNumber, Divider, Transfer, Upload, Spin, Segmented, Grid, Checkbox, Popconfirm
 } from 'antd';
 import {
     PlusOutlined, TrophyOutlined, PlayCircleOutlined, CheckCircleOutlined,
     VideoCameraOutlined, EnvironmentOutlined, CalendarOutlined, TeamOutlined,
     UploadOutlined, HistoryOutlined, SwapOutlined, MinusOutlined, PauseCircleOutlined,
-    EyeOutlined, CloseCircleOutlined
+    EyeOutlined, CloseCircleOutlined, EditOutlined, DeleteOutlined
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { apiClient } from '../../config/axios';
@@ -50,6 +50,8 @@ interface MatchResponseDTO {
     isAwayMatch: boolean;
     homeTeamScore: number;
     awayTeamScore: number;
+    homeTeamPenaltyScore?: number;
+    awayTeamPenaltyScore?: number;
     type: 'FRIENDLY' | 'COMPETITIVE';
     halfDuration: number;
     photoUrls: string[];
@@ -156,6 +158,21 @@ export const MatchManagement: React.FC = () => {
     const [submittingIncident, setSubmittingIncident] = useState<boolean>(false);
     const [tickerTime, setTickerTime] = useState<string>('0');
 
+    // Post-match entry states (for matches not updated live)
+    const [goalUpdateScore, setGoalUpdateScore] = useState<boolean>(true);
+    const [isOfflineResultModalOpen, setIsOfflineResultModalOpen] = useState<boolean>(false);
+    const [offlineResultMatch, setOfflineResultMatch] = useState<MatchResponseDTO | null>(null);
+    const [offlineHomeScore, setOfflineHomeScore] = useState<number>(0);
+    const [offlineAwayScore, setOfflineAwayScore] = useState<number>(0);
+    const [offlineHalfDuration, setOfflineHalfDuration] = useState<number>(45);
+    const [submittingOfflineResult, setSubmittingOfflineResult] = useState<boolean>(false);
+    const [editHomeScore, setEditHomeScore] = useState<number>(0);
+    const [editAwayScore, setEditAwayScore] = useState<number>(0);
+    const [editHomePenScore, setEditHomePenScore] = useState<number>(0);
+    const [editAwayPenScore, setEditAwayPenScore] = useState<number>(0);
+    const [savingDirectScore, setSavingDirectScore] = useState<boolean>(false);
+    const [deletingEventKey, setDeletingEventKey] = useState<string | null>(null);
+
     const [form] = Form.useForm();
 
     useEffect(() => {
@@ -166,7 +183,16 @@ export const MatchManagement: React.FC = () => {
 
     useEffect(() => {
         if (!selectedMatch) return;
-        
+        setEditHomeScore(Number(selectedMatch.homeTeamScore || 0));
+        setEditAwayScore(Number(selectedMatch.awayTeamScore || 0));
+        setEditHomePenScore(Number(selectedMatch.homeTeamPenaltyScore || 0));
+        setEditAwayPenScore(Number(selectedMatch.awayTeamPenaltyScore || 0));
+
+        if (!selectedMatch.isLive) {
+            setTickerTime(selectedMatch.ended ? 'FT' : '0');
+            return;
+        }
+
         const updateTimer = () => {
             const timeStr = getLiveMatchTime(selectedMatch);
             setTickerTime(timeStr);
@@ -387,16 +413,19 @@ export const MatchManagement: React.FC = () => {
         }
     };
 
-    // Live Control Room Operations
+    // Live Control Room / Post-Match Editor Operations
     const openLiveControlRoom = (match: MatchResponseDTO) => {
+        const isPostMatch = Boolean(match.ended && !match.isLive);
         setSelectedMatch(match);
         setGoalMode('SCORED');
         setGoalType('REGULAR');
         setGoalScorerId(null);
         setGoalAssistId(null);
+        setGoalUpdateScore(!isPostMatch);
         setSubPlayerInId(null);
         setSubPlayerOutId(null);
         setIncidentPlayerId(null);
+        setEventTime(isPostMatch ? '1' : getLiveMatchTime(match) !== 'HT' && getLiveMatchTime(match) !== 'FT' ? getLiveMatchTime(match) : '1');
         setLiveControlTab('updates');
         setLineupTargetKeys(match.startingLineupPlayerIds?.map(String) || []);
         setActivePitchPlayers([]);
@@ -405,6 +434,99 @@ export const MatchManagement: React.FC = () => {
         fetchTimeline(match.id);
         fetchLineupDetails(match.id);
         fetchActiveLineup(match.id);
+    };
+
+    const openOfflineResultModal = (match: MatchResponseDTO) => {
+        setOfflineResultMatch(match);
+        setOfflineHomeScore(Number(match.homeTeamScore || 0));
+        setOfflineAwayScore(Number(match.awayTeamScore || 0));
+        setOfflineHalfDuration(Number(match.halfDuration || 45));
+        setIsOfflineResultModalOpen(true);
+    };
+
+    const handleFinalizeOfflineResult = async (openEditorAfter: boolean) => {
+        if (!offlineResultMatch) return;
+        setSubmittingOfflineResult(true);
+        try {
+            const res = await apiClient.post<any>(`/matches/${offlineResultMatch.id}/finalize`, {
+                homeTeamScore: offlineHomeScore,
+                awayTeamScore: offlineAwayScore,
+                halfDuration: offlineHalfDuration,
+            });
+            const updatedMatch: MatchResponseDTO = res.data?.body || res.data;
+            message.success('Match result saved and marked as concluded.');
+            setIsOfflineResultModalOpen(false);
+            setOfflineResultMatch(null);
+            await fetchMatches();
+            setActiveTab('completed');
+            if (openEditorAfter) {
+                openLiveControlRoom(updatedMatch);
+            }
+        } catch (err: any) {
+            message.error(err?.response?.data?.message || 'Failed to save match result.');
+        } finally {
+            setSubmittingOfflineResult(false);
+        }
+    };
+
+    const handleSaveDirectScore = async () => {
+        if (!selectedMatch) return;
+        setSavingDirectScore(true);
+        try {
+            const isPostMatch = Boolean(selectedMatch.ended && !selectedMatch.isLive);
+            const res = await apiClient.put<any>(`/matches/${selectedMatch.id}/score`, {
+                homeTeamScore: editHomeScore,
+                awayTeamScore: editAwayScore,
+                matchTime: eventTime || 'FT',
+                logEvent: !isPostMatch,
+            });
+            let updated: MatchResponseDTO = res.data?.body || res.data;
+
+            if (isPostMatch && selectedMatch.type === 'COMPETITIVE') {
+                const penRes = await apiClient.post<any>(
+                    `/matches/${selectedMatch.id}/penalty-shootout`,
+                    {
+                        homePenalties: editHomePenScore,
+                        awayPenalties: editAwayPenScore,
+                    }
+                );
+                updated = penRes.data?.body || penRes.data;
+            }
+
+            setSelectedMatch(updated);
+            fetchMatches();
+            if (!isPostMatch) {
+                fetchTimeline(selectedMatch.id);
+            }
+            message.success('Final score updated successfully!');
+        } catch (err: any) {
+            message.error(err?.response?.data?.message || 'Failed to update final score.');
+        } finally {
+            setSavingDirectScore(false);
+        }
+    };
+
+    const handleDeleteTimelineEvent = async (evt: any) => {
+        if (!selectedMatch || !evt?.eventSource || !evt?.eventId) return;
+        const key = `${evt.eventSource}-${evt.eventId}`;
+        setDeletingEventKey(key);
+        try {
+            const res = await apiClient.delete<any>(
+                `/matches/${selectedMatch.id}/timeline/${evt.eventSource}/${evt.eventId}`
+            );
+            const updated: MatchResponseDTO = res.data?.body || res.data;
+            setSelectedMatch(updated);
+            await Promise.all([
+                fetchTimeline(selectedMatch.id),
+                fetchActiveLineup(selectedMatch.id),
+            ]);
+            fetchMatches();
+            message.success('Timeline event removed.');
+        } catch (err: any) {
+            message.error(err?.response?.data?.message || 'Failed to remove timeline event.');
+        } finally {
+            setDeletingEventKey(null);
+        }
     };
 
     const openLineupConfigurator = (match: MatchResponseDTO) => {
@@ -436,10 +558,12 @@ export const MatchManagement: React.FC = () => {
     const handleModifyScore = async (homeScore: number, awayScore: number) => {
         if (!selectedMatch) return;
         try {
+            const isPostMatch = Boolean(selectedMatch.ended && !selectedMatch.isLive);
             const res = await apiClient.put<any>(`/matches/${selectedMatch.id}/score`, {
                 homeTeamScore: homeScore,
                 awayTeamScore: awayScore,
-                matchTime: eventTime || tickerTime
+                matchTime: eventTime || tickerTime,
+                logEvent: !isPostMatch
             });
             setSelectedMatch(res.data?.body || res.data);
             fetchTimeline(selectedMatch.id);
@@ -523,7 +647,9 @@ export const MatchManagement: React.FC = () => {
         }
         setSubmittingGoal(true);
         try {
-            let url = `/matches/${selectedMatch.id}/goals?scorerPlayerId=${goalScorerId}`;
+            const isPostMatch = Boolean(selectedMatch.ended && !selectedMatch.isLive);
+            const shouldUpdateScore = isPostMatch ? goalUpdateScore : true;
+            let url = `/matches/${selectedMatch.id}/goals?scorerPlayerId=${goalScorerId}&updateScore=${shouldUpdateScore}`;
             const validAssistId = goalType !== 'OWN_GOAL' && goalAssistId ? goalAssistId : undefined;
             if (validAssistId) {
                 url += `&assistPlayerId=${validAssistId}`;
@@ -533,6 +659,7 @@ export const MatchManagement: React.FC = () => {
                 isOwnGoal: goalType === 'OWN_GOAL',
                 isPenalty: goalType === 'PENALTY',
                 isFreekick: goalType === 'FREEKICK',
+                updateScore: shouldUpdateScore,
                 ...(validAssistId ? { assistPlayerId: validAssistId } : {})
             });
             message.success("Goal recorded successfully!");
@@ -633,7 +760,7 @@ export const MatchManagement: React.FC = () => {
                 if (incidentPlayerId && incidentTeam === 'HOME') {
                     payload.playerId = incidentPlayerId;
                 }
-                await apiClient.post(`/matches/${selectedMatch.id}/events`, payload);
+                        await apiClient.post(`/matches/${selectedMatch.id}/events`, payload);
                 const labelMap: Record<string, string> = {
                     MISSED_PENALTY: 'Missed penalty',
                     MISSED_CHANCE: 'Missed chance',
@@ -789,6 +916,9 @@ export const MatchManagement: React.FC = () => {
                             <Button type="primary" ghost icon={<PlayCircleOutlined />} onClick={() => handleStartMatch(record.id)}>
                                 Kickoff Live
                             </Button>
+                            <Button icon={<EditOutlined />} onClick={() => openOfflineResultModal(record)}>
+                                Enter Result
+                            </Button>
                             <Button type="text" danger icon={<CloseCircleOutlined />} onClick={() => handleCancelMatch(record.id)}>
                                 Cancel Match
                             </Button>
@@ -801,6 +931,13 @@ export const MatchManagement: React.FC = () => {
                     )}
                     {record.ended && record.status !== 'CANCELLED' && (
                         <Space>
+                            <Button
+                                icon={<EditOutlined />}
+                                type="primary"
+                                onClick={() => openLiveControlRoom(record)}
+                            >
+                                Edit Details
+                            </Button>
                             <Button 
                                 icon={<EyeOutlined />} 
                                 type="primary"
@@ -925,14 +1062,20 @@ export const MatchManagement: React.FC = () => {
                 </Form>
             </Modal>
 
-            {/* DRAWER: LIVE MATCH CONTROL ROOM */}
+            {/* DRAWER: LIVE MATCH CONTROL ROOM / POST-MATCH EDITOR */}
             <Drawer
                 className="live-match-drawer"
-                title={selectedMatch?.started ? `Live Match: PFA vs ${selectedMatch?.opponentName}` : `Team Sheet: PFA vs ${selectedMatch?.opponentName}`}
+                title={
+                    selectedMatch?.isLive
+                        ? `Live Match: PFA vs ${selectedMatch?.opponentName}`
+                        : selectedMatch?.ended
+                            ? `Post-Match Details: PFA vs ${selectedMatch?.opponentName}`
+                            : `Team Sheet: PFA vs ${selectedMatch?.opponentName}`
+                }
                 width={isMobile ? '100%' : 780}
                 onClose={() => setIsLiveControlOpen(false)}
                 open={isLiveControlOpen}
-                extra={!isMobile && (selectedMatch?.started ? (
+                extra={!isMobile && (selectedMatch?.isLive ? (
                     selectedMatch.status === 'FIRST_HALF' ? (
                         <Button type="primary" ghost danger icon={<PauseCircleOutlined />} onClick={handleHalftime}>
                             End 1st Half (Halftime)
@@ -948,6 +1091,8 @@ export const MatchManagement: React.FC = () => {
                     ) : (
                         <Tag color="default">Concluded</Tag>
                     )
+                ) : selectedMatch?.ended ? (
+                    <Tag color="gold">Post-Match Entry</Tag>
                 ) : (
                     <Tag color="blue">Scheduled Fixture</Tag>
                 ))}
@@ -1015,8 +1160,9 @@ export const MatchManagement: React.FC = () => {
                         </div>
                     ) : (
                         <div>
-                        {/* Live Score Display */}
+                        {/* Live / Post-Match Score Display */}
                         {(() => {
+                            const isPostMatch = Boolean(selectedMatch.ended && !selectedMatch.isLive);
                             const homeLabel = selectedMatch.isHomeMatch ? 'PFA Academy' : selectedMatch.opponentName;
                             const awayLabel = selectedMatch.isHomeMatch ? selectedMatch.opponentName : 'PFA Academy';
                             const opponentScore = selectedMatch.isHomeMatch ? selectedMatch.awayTeamScore : selectedMatch.homeTeamScore;
@@ -1030,15 +1176,21 @@ export const MatchManagement: React.FC = () => {
                             const benchPool = hasConfiguredLineup
                                 ? activeRoster.filter((p) => !onPitchIds.has(Number(p.id)))
                                 : activeRoster;
-                            const scorerPool = hasConfiguredLineup ? onPitchSquad : activeRoster;
+                            const scorerPool = hasConfiguredLineup && !isPostMatch ? onPitchSquad : activeRoster;
                             const isCardIncident = incidentType === 'YELLOW_CARD' || incidentType === 'RED_CARD';
 
                             return (
                                 <>
                                 <div className="live-scoreboard-card">
                                     <div className="scoreboard-top-bar">
-                                        <Tag color="red" style={{ margin: 0, fontWeight: 700 }}>
-                                            {selectedMatch.status === 'HALFTIME' ? 'HALFTIME' : selectedMatch.status === 'SECOND_HALF' ? '2ND HALF LIVE' : '1ST HALF LIVE'}
+                                        <Tag color={isPostMatch ? 'gold' : 'red'} style={{ margin: 0, fontWeight: 700 }}>
+                                            {isPostMatch
+                                                ? 'CONCLUDED • POST-MATCH EDIT'
+                                                : selectedMatch.status === 'HALFTIME'
+                                                    ? 'HALFTIME'
+                                                    : selectedMatch.status === 'SECOND_HALF'
+                                                        ? '2ND HALF LIVE'
+                                                        : '1ST HALF LIVE'}
                                         </Tag>
                                         {selectedMatch.categoryName && (
                                             <Tag color="purple" style={{ margin: 0 }}>{selectedMatch.categoryName}</Tag>
@@ -1096,11 +1248,97 @@ export const MatchManagement: React.FC = () => {
                                         </div>
                                     </div>
 
-                                    <div className="scoreboard-meta-footer">
-                                        <span className="scoreboard-live-clock">
-                                            <Badge status="processing" color="red" /> Live Time: {tickerTime}'
-                                        </span>
-                                    </div>
+                                    {isPostMatch ? (
+                                        <div className="scoreboard-meta-footer" style={{ flexDirection: 'column', gap: 10 }}>
+                                            <Space wrap size="middle" style={{ justifyContent: 'center' }}>
+                                                <Space size={6}>
+                                                    <span style={{ color: '#cbd5e1', fontSize: 12 }}>Home FT:</span>
+                                                    <InputNumber
+                                                        min={0}
+                                                        max={99}
+                                                        size="small"
+                                                        value={editHomeScore}
+                                                        onChange={(val) => setEditHomeScore(Number(val ?? 0))}
+                                                        style={{ width: 64 }}
+                                                    />
+                                                </Space>
+                                                <Space size={6}>
+                                                    <span style={{ color: '#cbd5e1', fontSize: 12 }}>Away FT:</span>
+                                                    <InputNumber
+                                                        min={0}
+                                                        max={99}
+                                                        size="small"
+                                                        value={editAwayScore}
+                                                        onChange={(val) => setEditAwayScore(Number(val ?? 0))}
+                                                        style={{ width: 64 }}
+                                                    />
+                                                </Space>
+                                                {selectedMatch.type === 'COMPETITIVE' && (
+                                                    <>
+                                                        <Space size={6}>
+                                                            <span style={{ color: '#cbd5e1', fontSize: 12 }}>Home PEN:</span>
+                                                            <InputNumber
+                                                                min={0}
+                                                                max={99}
+                                                                size="small"
+                                                                value={editHomePenScore}
+                                                                onChange={(val) => setEditHomePenScore(Number(val ?? 0))}
+                                                                style={{ width: 64 }}
+                                                            />
+                                                        </Space>
+                                                        <Space size={6}>
+                                                            <span style={{ color: '#cbd5e1', fontSize: 12 }}>Away PEN:</span>
+                                                            <InputNumber
+                                                                min={0}
+                                                                max={99}
+                                                                size="small"
+                                                                value={editAwayPenScore}
+                                                                onChange={(val) => setEditAwayPenScore(Number(val ?? 0))}
+                                                                style={{ width: 64 }}
+                                                            />
+                                                        </Space>
+                                                    </>
+                                                )}
+                                                <Button
+                                                    type="primary"
+                                                    size="small"
+                                                    onClick={handleSaveDirectScore}
+                                                    loading={savingDirectScore}
+                                                >
+                                                    Save Score
+                                                </Button>
+                                            </Space>
+                                            <Space size={8} style={{ color: '#cbd5e1', fontSize: 12 }}>
+                                                <span>Half Duration (mins):</span>
+                                                <InputNumber
+                                                    min={1}
+                                                    max={120}
+                                                    size="small"
+                                                    value={selectedMatch.halfDuration}
+                                                    style={{ width: 70 }}
+                                                    onChange={async (val) => {
+                                                        if (val && val > 0) {
+                                                            try {
+                                                                const res = await apiClient.put<any>(`/matches/${selectedMatch.id}/half-duration?duration=${val}`);
+                                                                setSelectedMatch(res.data?.body || res.data);
+                                                                fetchMatches();
+                                                                message.success(`Half duration updated to ${val} minutes.`);
+                                                            } catch {
+                                                                message.error('Failed to update half duration.');
+                                                            }
+                                                        }
+                                                    }}
+                                                />
+                                                <span style={{ color: '#94a3b8' }}>• Used for player minutes & rankings</span>
+                                            </Space>
+                                        </div>
+                                    ) : (
+                                        <div className="scoreboard-meta-footer">
+                                            <span className="scoreboard-live-clock">
+                                                <Badge status="processing" color="red" /> Live Time: {tickerTime}'
+                                            </span>
+                                        </div>
+                                    )}
 
                                     {isMobile && (
                                         <div className="scoreboard-phase-actions">
@@ -1129,7 +1367,7 @@ export const MatchManagement: React.FC = () => {
                                     items={[
                                         {
                                             key: 'updates',
-                                            label: 'Live Updates & Feed',
+                                            label: isPostMatch ? 'Match Events & Details' : 'Live Updates & Feed',
                                             children: (
                                                 <>
                                                     <Row gutter={[16, 16]}>
@@ -1224,6 +1462,16 @@ export const MatchManagement: React.FC = () => {
                                                                                 <Text style={{ fontSize: 13 }}>Minute:</Text>
                                                                                 <Input value={eventTime} onChange={(e) => setEventTime(e.target.value)} style={{ width: 100 }} />
                                                                             </div>
+
+                                                                            {isPostMatch && (
+                                                                                <Checkbox
+                                                                                    checked={goalUpdateScore}
+                                                                                    onChange={(e) => setGoalUpdateScore(e.target.checked)}
+                                                                                    style={{ fontSize: 12 }}
+                                                                                >
+                                                                                    Also update scoreboard (+1)
+                                                                                </Checkbox>
+                                                                            )}
 
                                                                             <Button type="primary" size="large" block onClick={handleLogDetailedGoal} loading={submittingGoal}>
                                                                                 Commit Goal Scored
@@ -1323,7 +1571,7 @@ export const MatchManagement: React.FC = () => {
                                                         </Col>
                                                     </Row>
 
-                                                    <Card size="small" className="live-panel-card" title={<span><Badge status="processing" /> Live Match Incident & Card Logger</span>}>
+                                                    <Card size="small" className="live-panel-card" title={<span><Badge status={isPostMatch ? 'default' : 'processing'} /> {isPostMatch ? 'Post-Match Incident & Card Logger' : 'Live Match Incident & Card Logger'}</span>}>
                                                         <Row gutter={[12, 12]} align="bottom">
                                                             <Col xs={24} sm={12} md={6}>
                                                                 <Text type="secondary" style={{ fontSize: '12px', display: 'block', marginBottom: '4px' }}>Incident Type:</Text>
@@ -1376,7 +1624,7 @@ export const MatchManagement: React.FC = () => {
                                                                     showSearch
                                                                     optionFilterProp="children"
                                                                 >
-                                                                    {hasConfiguredLineup && isCardIncident ? (
+                                                                    {hasConfiguredLineup && (isCardIncident || isPostMatch) ? (
                                                                         <>
                                                                             <OptGroup label="On Pitch">
                                                                                 {onPitchSquad.map((p: any) => (
@@ -1416,7 +1664,7 @@ export const MatchManagement: React.FC = () => {
                                                         </Row>
                                                     </Card>
 
-                                                    <Card size="small" className="live-panel-card" title={<span><HistoryOutlined /> Live Match Timeline ({timelineEvents.length})</span>}>
+                                                    <Card size="small" className="live-panel-card" title={<span><HistoryOutlined /> {isPostMatch ? 'Match Timeline' : 'Live Match Timeline'} ({timelineEvents.length})</span>}>
                                                         {loadingTimeline ? (
                                                             <div style={{ textAlign: 'center', padding: '12px' }}>Syncing events...</div>
                                                         ) : (!Array.isArray(timelineEvents) || timelineEvents.length === 0) ? (
@@ -1425,13 +1673,37 @@ export const MatchManagement: React.FC = () => {
                                                             <div className="live-timeline-scroll">
                                                                 {Array.isArray(timelineEvents) && timelineEvents.map((evt, idx) => {
                                                                     const meta = getTimelineEventMeta(evt);
+                                                                    const rowKey = evt.eventSource && evt.eventId ? `${evt.eventSource}-${evt.eventId}` : String(idx);
+                                                                    const canDelete = isPostMatch && Boolean(evt.eventSource && evt.eventId);
                                                                     return (
-                                                                        <div key={idx} className="live-timeline-row">
+                                                                        <div key={rowKey} className="live-timeline-row">
                                                                             <Tag color={meta.color} style={{ minWidth: '46px', textAlign: 'center', margin: 0 }}>
                                                                                 {evt.matchTime}'
                                                                             </Tag>
                                                                             <span>{meta.icon}</span>
                                                                             <Text style={{ flex: 1 }}>{evt.description}</Text>
+                                                                            {canDelete && (
+                                                                                <Popconfirm
+                                                                                    title="Remove this event?"
+                                                                                    description={
+                                                                                        evt.eventSource === 'GOAL'
+                                                                                            ? 'This goal entry will be removed. The scoreboard will stay unchanged so you can adjust it above if needed.'
+                                                                                            : 'This timeline entry will be deleted.'
+                                                                                    }
+                                                                                    okText="Remove"
+                                                                                    okType="danger"
+                                                                                    onConfirm={() => handleDeleteTimelineEvent(evt)}
+                                                                                >
+                                                                                    <Button
+                                                                                        type="text"
+                                                                                        size="small"
+                                                                                        danger
+                                                                                        icon={<DeleteOutlined />}
+                                                                                        loading={deletingEventKey === rowKey}
+                                                                                        aria-label="Remove timeline event"
+                                                                                    />
+                                                                                </Popconfirm>
+                                                                            )}
                                                                         </div>
                                                                     );
                                                                 })}
@@ -1564,6 +1836,106 @@ export const MatchManagement: React.FC = () => {
                 )}
             </Modal>
 
+            {/* MODAL: ENTER RESULT FOR UNTRACKED / OFFLINE MATCH */}
+            <Modal
+                title={`Enter Match Result: PFA vs ${offlineResultMatch?.opponentName || ''}`}
+                open={isOfflineResultModalOpen}
+                onCancel={() => {
+                    setIsOfflineResultModalOpen(false);
+                    setOfflineResultMatch(null);
+                }}
+                footer={[
+                    <Button
+                        key="cancel"
+                        onClick={() => {
+                            setIsOfflineResultModalOpen(false);
+                            setOfflineResultMatch(null);
+                        }}
+                    >
+                        Cancel
+                    </Button>,
+                    <Button
+                        key="save-only"
+                        loading={submittingOfflineResult}
+                        onClick={() => handleFinalizeOfflineResult(false)}
+                    >
+                        Save Score Only
+                    </Button>,
+                    <Button
+                        key="save-and-edit"
+                        type="primary"
+                        loading={submittingOfflineResult}
+                        onClick={() => handleFinalizeOfflineResult(true)}
+                    >
+                        Save &amp; Add Lineup / Events
+                    </Button>,
+                ]}
+                width={isMobile ? '95%' : 520}
+                destroyOnClose
+            >
+                {offlineResultMatch && (
+                    <Space direction="vertical" style={{ width: '100%', marginTop: 8 }} size="middle">
+                        <div style={{ background: '#f8fafc', padding: 12, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                            <Text strong>
+                                {offlineResultMatch.isHomeMatch ? 'PFA Academy' : offlineResultMatch.opponentName}{' '}
+                                <span style={{ color: '#ff4d4f' }}>vs</span>{' '}
+                                {offlineResultMatch.isHomeMatch ? offlineResultMatch.opponentName : 'PFA Academy'}
+                            </Text>
+                            <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+                                {offlineResultMatch.date} @ {offlineResultMatch.time} • {offlineResultMatch.venue}
+                            </div>
+                        </div>
+
+                        <Text type="secondary" style={{ fontSize: 13 }}>
+                            Record the final score for a match that was not updated live. It will be marked as concluded so you can add the Starting XI, goals, assists, substitutions, cards, saves, and other events right afterwards.
+                        </Text>
+
+                        <Row gutter={16}>
+                            <Col span={12}>
+                                <Text strong style={{ display: 'block', marginBottom: 6 }}>
+                                    {offlineResultMatch.isHomeMatch ? 'PFA Academy (Home)' : `${offlineResultMatch.opponentName} (Home)`}
+                                </Text>
+                                <InputNumber
+                                    min={0}
+                                    max={99}
+                                    size="large"
+                                    style={{ width: '100%' }}
+                                    value={offlineHomeScore}
+                                    onChange={(val) => setOfflineHomeScore(Number(val ?? 0))}
+                                />
+                            </Col>
+                            <Col span={12}>
+                                <Text strong style={{ display: 'block', marginBottom: 6 }}>
+                                    {offlineResultMatch.isHomeMatch ? `${offlineResultMatch.opponentName} (Away)` : 'PFA Academy (Away)'}
+                                </Text>
+                                <InputNumber
+                                    min={0}
+                                    max={99}
+                                    size="large"
+                                    style={{ width: '100%' }}
+                                    value={offlineAwayScore}
+                                    onChange={(val) => setOfflineAwayScore(Number(val ?? 0))}
+                                />
+                            </Col>
+                        </Row>
+
+                        <div>
+                            <Text strong style={{ display: 'block', marginBottom: 6 }}>
+                                Half Duration (minutes)
+                            </Text>
+                            <InputNumber
+                                min={1}
+                                max={120}
+                                size="large"
+                                style={{ width: '100%' }}
+                                value={offlineHalfDuration}
+                                onChange={(val) => setOfflineHalfDuration(Number(val ?? 45))}
+                            />
+                        </div>
+                    </Space>
+                )}
+            </Modal>
+
             {/* MODAL: COMPLETED MATCH DETAILS & GALLERY */}
             <Modal
                 title={`Match Summary & Analytics: PFA vs ${selectedMatchForDetails?.opponentName}`}
@@ -1573,6 +1945,20 @@ export const MatchManagement: React.FC = () => {
                     setSelectedMatchForDetails(null);
                 }}
                 footer={[
+                    selectedMatchForDetails && selectedMatchForDetails.status !== 'CANCELLED' && (
+                        <Button
+                            key="edit"
+                            icon={<EditOutlined />}
+                            onClick={() => {
+                                const matchToEdit = selectedMatchForDetails;
+                                setIsDetailsModalOpen(false);
+                                setSelectedMatchForDetails(null);
+                                openLiveControlRoom(matchToEdit);
+                            }}
+                        >
+                            Edit Match Details
+                        </Button>
+                    ),
                     <Button key="close" type="primary" onClick={() => {
                         setIsDetailsModalOpen(false);
                         setSelectedMatchForDetails(null);

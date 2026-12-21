@@ -1,0 +1,103 @@
+.website-analytics-page {
+  padding: 24px;
+  max-width: 100%;
+
+  .wa-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .wa-card {
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    height: 100%;
+  }
+
+  .wa-kpi-card {
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    border-top: 3px solid #0a2240;
+
+    &.wa-live-card {
+      border-top-color: #16a34a;
+    }
+
+    .wa-kpi-sub {
+      display: block;
+      margin-top: 6px;
+      font-size: 12px;
+    }
+  }
+
+  .wa-bar-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 190px;
+    padding: 8px 4px 0;
+    border-bottom: 1px solid #e2e8f0;
+    overflow-x: auto;
+  }
+
+  .wa-bar-col {
+    flex: 1;
+    min-width: 10px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    cursor: pointer;
+
+    &:hover .wa-bar {
+      filter: brightness(1.12);
+    }
+  }
+
+  .wa-bar-pair {
+    flex: 1;
+    width: 100%;
+    max-width: 28px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .wa-bar {
+    flex: 1;
+    border-radius: 3px 3px 0 0;
+    transition: height 0.25s ease;
+
+    &.views {
+      background: #2563eb;
+    }
+
+    &.visitors {
+      background: #16a34a;
+    }
+  }
+
+  .wa-bar-label {
+    font-size: 10px;
+    color: #64748b;
+    height: 16px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+
+  .wa-device-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+
+  @media (max-width: 640px) {
+    padding: 12px;
+  }
+}

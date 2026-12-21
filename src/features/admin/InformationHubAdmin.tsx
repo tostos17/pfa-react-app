@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Table, Card, Tag, Select, Button, Space, Typography, message, Modal, Form, Input, InputNumber, Row, Col, DatePicker, Badge } from 'antd';
-import { PlusOutlined, DeleteOutlined, EyeOutlined, CheckCircleOutlined, StopOutlined, FilterOutlined, InfoCircleOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined, EyeOutlined, CheckCircleOutlined, StopOutlined, FilterOutlined, InfoCircleOutlined, PictureOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { apiClient } from '../../config/axios';
 import dayjs from 'dayjs';
@@ -23,6 +24,7 @@ interface InformationHubResponse {
 }
 
 export const InformationHubAdmin: React.FC = () => {
+    const navigate = useNavigate();
     const [announcements, setAnnouncements] = useState<InformationHubResponse[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
@@ -197,10 +199,15 @@ export const InformationHubAdmin: React.FC = () => {
                     <Title level={3} style={{ margin: 0 }}>Information Hub & Public Content Stream</Title>
                     <Text type="secondary">Manage dynamic structured news items matching widgets consumed by the public landing website interface.</Text>
                 </Col>
-                <Col xs={24} sm={6} style={{ textAlign: 'right', marginTop: '12px' }}>
-                    <Button type="primary" size="large" icon={<PlusOutlined />} block onClick={() => setIsCreateModalOpen(true)}>
-                        Compose Announcement
-                    </Button>
+                <Col xs={24} sm={10} style={{ textAlign: 'right', marginTop: '12px' }}>
+                    <Space wrap>
+                        <Button size="large" icon={<PictureOutlined />} onClick={() => navigate('/info/carousel')}>
+                            Website Carousel
+                        </Button>
+                        <Button type="primary" size="large" icon={<PlusOutlined />} onClick={() => setIsCreateModalOpen(true)}>
+                            Compose Announcement
+                        </Button>
+                    </Space>
                 </Col>
             </Row>
 
