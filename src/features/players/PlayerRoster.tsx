@@ -16,6 +16,9 @@ import {
   Modal,
   Radio,
   Select,
+  InputNumber,
+  Checkbox,
+  Alert,
   Segmented,
   Pagination,
   Empty,
@@ -31,6 +34,7 @@ import {
   EditOutlined,
   SolutionOutlined,
   SwapOutlined,
+  PercentageOutlined,
   BankOutlined,
   PhoneOutlined,
   TeamOutlined,
@@ -65,6 +69,8 @@ interface PlayerProfileResponse {
   centreId?: number | null;
   centreCode?: string | null;
   centreName?: string | null;
+  discounted?: boolean;
+  percentDiscount?: number;
 }
 
 const getPositionColor = (pos?: string): string => {
@@ -118,6 +124,14 @@ export const PlayerRoster: React.FC = () => {
   const [transferRecord, setTransferRecord] = useState<PlayerProfileResponse | null>(null);
   const [targetCentreId, setTargetCentreId] = useState<number | null>(null);
   const [submittingTransfer, setSubmittingTransfer] = useState<boolean>(false);
+
+  // Tuition discount modal states
+  const [isDiscountModalOpen, setIsDiscountModalOpen] = useState<boolean>(false);
+  const [discountRecord, setDiscountRecord] = useState<PlayerProfileResponse | null>(null);
+  const [discountEnabled, setDiscountEnabled] = useState<boolean>(false);
+  const [discountPercent, setDiscountPercent] = useState<number>(0);
+  const [applyDiscountToActiveInvoice, setApplyDiscountToActiveInvoice] = useState<boolean>(true);
+  const [submittingDiscount, setSubmittingDiscount] = useState<boolean>(false);
 
   const navigate = useNavigate();
 
@@ -182,6 +196,56 @@ export const PlayerRoster: React.FC = () => {
     if (selectedCentreId === null) return 'All Centres';
     return centres.find((c) => c.id === selectedCentreId)?.name || 'Selected Centre';
   }, [centres, selectedCentreId]);
+
+  const openDiscountModal = (record: PlayerProfileResponse) => {
+    const hasDiscount = Boolean(record.discounted) && Number(record.percentDiscount || 0) > 0;
+    setDiscountRecord(record);
+    setDiscountEnabled(hasDiscount);
+    setDiscountPercent(hasDiscount ? Number(record.percentDiscount) : 10);
+    setApplyDiscountToActiveInvoice(true);
+    setIsDiscountModalOpen(true);
+  };
+
+  const handleUpdateDiscount = async () => {
+    if (!discountRecord) return;
+    if (discountEnabled && (discountPercent < 0 || discountPercent > 100 || Number.isNaN(discountPercent))) {
+      message.error('Please enter a valid discount percentage between 0 and 100.');
+      return;
+    }
+    setSubmittingDiscount(true);
+    try {
+      const effectiveEnabled = discountEnabled && discountPercent > 0;
+      const res = await apiClient.put(`/players/${discountRecord.id}/discount`, {
+        discounted: effectiveEnabled,
+        percentDiscount: effectiveEnabled ? discountPercent : 0,
+        applyToActiveTermInvoice: applyDiscountToActiveInvoice,
+      });
+      const updatedInvoices = res.data?.body?.updatedActiveInvoices || 0;
+      const summary = effectiveEnabled ? `${discountPercent}% tuition discount` : 'standard full tuition (0% discount)';
+      message.success(
+        `Updated ${formatDisplayName(discountRecord.playerName)} to ${summary}${
+          updatedInvoices > 0 ? ` and recalculated ${updatedInvoices} active tuition invoice(s).` : '.'
+        }`
+      );
+      setIsDiscountModalOpen(false);
+      fetchProfiles(pagination.current || 1);
+    } catch (err: any) {
+      message.error(err.response?.data?.message || 'Failed to update player discount.');
+    } finally {
+      setSubmittingDiscount(false);
+    }
+  };
+
+  const discountPreviewFee = useMemo(() => {
+    if (!discountRecord) return null;
+    const centre = centres.find((c) => Number(c.id) === Number(discountRecord.centreId));
+    const baseFee = centre ? Number(centre.defaultTuitionFee) : 0;
+    if (!baseFee) return null;
+    const pct = discountEnabled ? Math.min(100, Math.max(0, Number(discountPercent) || 0)) : 0;
+    const savings = Math.round(((baseFee * pct) / 100) * 100) / 100;
+    const net = Math.max(0, Math.round((baseFee - savings) * 100) / 100);
+    return { centreName: centre?.name || '', baseFee, pct, savings, net };
+  }, [discountRecord, centres, discountEnabled, discountPercent]);
 
   const openTransferModal = (record: PlayerProfileResponse) => {
     setTransferRecord(record);
@@ -332,15 +396,23 @@ export const PlayerRoster: React.FC = () => {
       title: 'Training Centre',
       dataIndex: 'centreName',
       key: 'centreName',
-      width: 165,
-      render: (name: string | null, record) =>
-        name ? (
-          <Tag color={getCentreTagColor(record.centreCode || name)} icon={<BankOutlined />} className="centre-pill">
-            {name}
-          </Tag>
-        ) : (
-          <Text type="secondary">Unassigned</Text>
-        ),
+      width: 185,
+      render: (name: string | null, record) => (
+        <Space direction="vertical" size={4}>
+          {name ? (
+            <Tag color={getCentreTagColor(record.centreCode || name)} icon={<BankOutlined />} className="centre-pill">
+              {name}
+            </Tag>
+          ) : (
+            <Text type="secondary">Unassigned</Text>
+          )}
+          {isCrossCentre && record.discounted && Number(record.percentDiscount) > 0 && (
+            <Tag color="green" icon={<PercentageOutlined />} className="compact-pill">
+              {record.percentDiscount}% Off
+            </Tag>
+          )}
+        </Space>
+      ),
     },
     {
       title: 'Physical Profile',
@@ -413,6 +485,17 @@ export const PlayerRoster: React.FC = () => {
               onClick={() => openStatusModal(record)}
             />
           </Tooltip>
+          {isCrossCentre && (
+            <Tooltip title="Manage Tuition Discount">
+              <Button
+                type="text"
+                size="small"
+                className="roster-action-btn"
+                icon={<PercentageOutlined />}
+                onClick={() => openDiscountModal(record)}
+              />
+            </Tooltip>
+          )}
           {isCrossCentre && (
             <Tooltip title="Transfer Centre">
               <Button
@@ -627,17 +710,24 @@ export const PlayerRoster: React.FC = () => {
                         </div>
 
                         <div className="athlete-card-centre-row">
-                          {record.centreName ? (
-                            <Tag
-                              color={getCentreTagColor(record.centreCode || record.centreName)}
-                              icon={<BankOutlined />}
-                              className="centre-pill"
-                            >
-                              {record.centreName}
-                            </Tag>
-                          ) : (
-                            <Tag className="centre-pill">Unassigned Centre</Tag>
-                          )}
+                          <Space size={4} wrap>
+                            {record.centreName ? (
+                              <Tag
+                                color={getCentreTagColor(record.centreCode || record.centreName)}
+                                icon={<BankOutlined />}
+                                className="centre-pill"
+                              >
+                                {record.centreName}
+                              </Tag>
+                            ) : (
+                              <Tag className="centre-pill">Unassigned Centre</Tag>
+                            )}
+                            {isCrossCentre && record.discounted && Number(record.percentDiscount) > 0 && (
+                              <Tag color="green" icon={<PercentageOutlined />} className="compact-pill">
+                                {record.percentDiscount}% Off
+                              </Tag>
+                            )}
+                          </Space>
                           {record.parentPhone && (
                             <Text type="secondary" style={{ fontSize: 12 }}>
                               <PhoneOutlined style={{ marginRight: 4 }} />
@@ -694,6 +784,17 @@ export const PlayerRoster: React.FC = () => {
                                 onClick={() => openStatusModal(record)}
                               />
                             </Tooltip>
+                            {isCrossCentre && (
+                              <Tooltip title="Manage Tuition Discount">
+                                <Button
+                                  type="text"
+                                  size="small"
+                                  className="roster-action-btn"
+                                  icon={<PercentageOutlined />}
+                                  onClick={() => openDiscountModal(record)}
+                                />
+                              </Tooltip>
+                            )}
                             {isCrossCentre && (
                               <Tooltip title="Transfer Centre">
                                 <Button
@@ -789,6 +890,87 @@ export const PlayerRoster: React.FC = () => {
               Deactivated
             </Radio.Button>
           </Radio.Group>
+        </div>
+      </Modal>
+
+      <Modal
+        title={`Manage Tuition Discount: ${formatDisplayName(discountRecord?.playerName)}`}
+        open={isDiscountModalOpen}
+        onOk={handleUpdateDiscount}
+        onCancel={() => setIsDiscountModalOpen(false)}
+        confirmLoading={submittingDiscount}
+        okText="Save Discount"
+        destroyOnClose
+      >
+        <div style={{ margin: '12px 0' }}>
+          <Space direction="vertical" style={{ width: '100%' }} size="middle">
+            <div>
+              <Text strong style={{ display: 'block', marginBottom: 6 }}>
+                Tuition Discount Status
+              </Text>
+              <Select
+                style={{ width: '100%' }}
+                size="large"
+                value={discountEnabled ? 'TRUE' : 'FALSE'}
+                onChange={(val) => {
+                  const enabled = val === 'TRUE';
+                  setDiscountEnabled(enabled);
+                  if (enabled && discountPercent <= 0) {
+                    setDiscountPercent(10);
+                  }
+                }}
+              >
+                <Select.Option value="FALSE">No Discount (Full Tuition)</Select.Option>
+                <Select.Option value="TRUE">Apply Percentage Discount</Select.Option>
+              </Select>
+            </div>
+
+            {discountEnabled && (
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 6 }}>
+                  Discount Percentage (%)
+                </Text>
+                <InputNumber
+                  style={{ width: '100%' }}
+                  size="large"
+                  min={0}
+                  max={100}
+                  precision={2}
+                  value={discountPercent}
+                  onChange={(val) => setDiscountPercent(Number(val ?? 0))}
+                  suffix="%"
+                  placeholder="e.g. 15"
+                />
+              </div>
+            )}
+
+            {discountPreviewFee && (
+              <Alert
+                type={discountPreviewFee.pct > 0 ? 'success' : 'info'}
+                showIcon
+                message={
+                  <span>
+                    {discountPreviewFee.centreName} Base Fee: <strong>₦{discountPreviewFee.baseFee.toLocaleString()}</strong>
+                    {discountPreviewFee.pct > 0 ? (
+                      <>
+                        {' '}− {discountPreviewFee.pct}% (₦{discountPreviewFee.savings.toLocaleString(undefined, { minimumFractionDigits: 2 })})
+                        {' '}→ Net Tuition: <strong>₦{discountPreviewFee.net.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+                      </>
+                    ) : (
+                      <> → Full Tuition: <strong>₦{discountPreviewFee.net.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong></>
+                    )}
+                  </span>
+                }
+              />
+            )}
+
+            <Checkbox
+              checked={applyDiscountToActiveInvoice}
+              onChange={(e) => setApplyDiscountToActiveInvoice(e.target.checked)}
+            >
+              Also recalculate current active term&apos;s unsettled tuition invoice
+            </Checkbox>
+          </Space>
         </div>
       </Modal>
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Drawer, Form, Input, Select, InputNumber, DatePicker, Row, Col, Space, Upload, Spin, message, Button } from 'antd';
-import { SaveOutlined, PlusOutlined, DollarOutlined } from '@ant-design/icons';
+import { Drawer, Form, Input, Select, InputNumber, DatePicker, Row, Col, Space, Upload, Spin, message, Button, Checkbox } from 'antd';
+import { SaveOutlined, PlusOutlined } from '@ant-design/icons';
 import type { UploadFile, UploadProps } from 'antd';
 import dayjs from 'dayjs';
 import { apiClient } from '../../config/axios';
@@ -56,11 +56,15 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
       fetchParents();
 
       if (playerData) {
+        const hasDiscount = Boolean(playerData.discounted) && Number(playerData.percentDiscount || 0) > 0;
         form.setFieldsValue({
           ...playerData,
           centreId: playerData.centreId || undefined,
           dateOfBirth: playerData.dateOfBirth ? dayjs(playerData.dateOfBirth) : null,
-          healthy: playerData.healthy === false ? 'FALSE' : 'TRUE'
+          healthy: playerData.healthy === false ? 'FALSE' : 'TRUE',
+          discounted: hasDiscount ? 'TRUE' : 'FALSE',
+          percentDiscount: hasDiscount ? Number(playerData.percentDiscount) : 0,
+          applyToActiveTermInvoice: true,
         });
         if (playerData.photo) {
           setFileList([{ uid: '-1', name: 'current_passport.png', status: 'done', url: playerData.photo }]);
@@ -114,6 +118,24 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
         // 3. Transfer Centre if modified by Admin/Director
         if (isCrossCentre && values.centreId && Number(values.centreId) !== Number(playerData.centreId)) {
           requests.push(apiClient.put(`/players/${playerData.id}/centre`, { centreId: Number(values.centreId) }));
+        }
+
+        // 4. Update Tuition Discount if modified by Admin/Director
+        if (isCrossCentre && playerData.id) {
+          const prevDiscounted = Boolean(playerData.discounted) && Number(playerData.percentDiscount || 0) > 0;
+          const prevPercent = prevDiscounted ? Number(playerData.percentDiscount || 0) : 0;
+          const nextDiscounted = values.discounted === 'TRUE' && Number(values.percentDiscount || 0) > 0;
+          const nextPercent = nextDiscounted ? Number(values.percentDiscount || 0) : 0;
+
+          if (nextDiscounted !== prevDiscounted || nextPercent !== prevPercent) {
+            requests.push(
+              apiClient.put(`/players/${playerData.id}/discount`, {
+                discounted: nextDiscounted,
+                percentDiscount: nextPercent,
+                applyToActiveTermInvoice: values.applyToActiveTermInvoice !== false,
+              })
+            );
+          }
         }
 
         // Wait for all mutations to resolve cleanly
@@ -384,32 +406,41 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
             <TextArea rows={4} placeholder="Summarize historical sports achievements, academy notes, etc..." />
           </Form.Item>
 
-          <div style={{ display: isEditMode ? 'none' : 'block' }}>
-            <Row gutter={16}>
-              <Col span={12}>
-                <Form.Item name="discounted" label="Is Player Discounted?" rules={[{ required: !isEditMode }]}>
-                  <Select>
-                    <Option value="TRUE">Yes, Apply Percentage Discount</Option>
-                    <Option value="FALSE">No, Full Tuition Fees</Option>
-                  </Select>
-                </Form.Item>
-              </Col>
-              <Col span={12}>
-                {discountedValue === 'TRUE' && (
-                  <Form.Item 
-                    name="percentDiscount" 
-                    label="Percent Discount (%)" 
-                    rules={[
-                      { required: true, message: 'Discount percentage is required.' },
-                      { type: 'number', min: 0, max: 100, message: 'Must be between 0 and 100.' }
-                    ]}
-                  >
-                    <InputNumber style={{ width: '100%' }} min={0} max={100} placeholder="e.g. 15" suffix="%" />
+          {(!isEditMode || isCrossCentre) && (
+            <>
+              <Row gutter={16}>
+                <Col span={12}>
+                  <Form.Item name="discounted" label="Is Player Discounted?" rules={[{ required: !isEditMode }]}>
+                    <Select>
+                      <Option value="TRUE">Yes, Apply Percentage Discount</Option>
+                      <Option value="FALSE">No, Full Tuition Fees</Option>
+                    </Select>
                   </Form.Item>
-                )}
-              </Col>
-            </Row>
+                </Col>
+                <Col span={12}>
+                  {discountedValue === 'TRUE' && (
+                    <Form.Item
+                      name="percentDiscount"
+                      label="Percent Discount (%)"
+                      rules={[
+                        { required: true, message: 'Discount percentage is required.' },
+                        { type: 'number', min: 0, max: 100, message: 'Must be between 0 and 100.' }
+                      ]}
+                    >
+                      <InputNumber style={{ width: '100%' }} min={0} max={100} placeholder="e.g. 15" suffix="%" />
+                    </Form.Item>
+                  )}
+                </Col>
+              </Row>
+              {isEditMode && (
+                <Form.Item name="applyToActiveTermInvoice" valuePropName="checked" style={{ marginTop: -8 }}>
+                  <Checkbox>Also recalculate current active term&apos;s unsettled tuition invoice</Checkbox>
+                </Form.Item>
+              )}
+            </>
+          )}
 
+          <div style={{ display: isEditMode ? 'none' : 'block' }}>
             <Form.Item name="healthy" label="Is Player Fit & Healthy?" rules={[{ required: !isEditMode }]}>
               <Select>
                 <Option value="TRUE">Fit & Validated for Activity</Option>

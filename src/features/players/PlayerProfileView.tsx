@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Card, Row, Col, Avatar, Typography, Tag, Tabs, Descriptions, Button, Skeleton, Space, message, Divider, Statistic, Table } from 'antd';
-import { ArrowLeftOutlined, UserOutlined, PhoneOutlined, HeartOutlined, TrophyOutlined, CalendarOutlined, StarOutlined, BankOutlined } from '@ant-design/icons';
+import { Card, Row, Col, Avatar, Typography, Tag, Tabs, Descriptions, Button, Skeleton, Space, message, Divider, Statistic, Table, Modal, Select, InputNumber, Checkbox, Alert } from 'antd';
+import { ArrowLeftOutlined, UserOutlined, PhoneOutlined, HeartOutlined, TrophyOutlined, CalendarOutlined, StarOutlined, BankOutlined, PercentageOutlined } from '@ant-design/icons';
 import { apiClient } from '../../config/axios';
-import { getCentreTagColor } from '../../context/CentreContext';
+import { useCentre, getCentreTagColor } from '../../context/CentreContext';
 import './PlayerProfileView.scss';
 
 const { Title, Text } = Typography;
 
 interface PlayerProfile {
+    id?: number;
     playerId: string;
     playerName: string;
     heightCm: number;
@@ -24,6 +25,8 @@ interface PlayerProfile {
     centreId?: number | null;
     centreCode?: string | null;
     centreName?: string | null;
+    discounted?: boolean;
+    percentDiscount?: number;
 }
 
 interface PlayerCapDetail {
@@ -53,12 +56,18 @@ interface PlayerStats {
 export const PlayerProfileView: React.FC = () => {
     const { playerId } = useParams<{ playerId: string }>();
     const navigate = useNavigate();
+    const { centres, isCrossCentre } = useCentre();
     const [player, setPlayer] = useState<PlayerProfile | null>(null);
     const [loading, setLoading] = useState<boolean>(true);
     const [stats, setStats] = useState<PlayerStats | null>(null);
     const [statsLoading, setStatsLoading] = useState<boolean>(true);
     const [assessments, setAssessments] = useState<any[]>([]);
     const [assessmentsLoading, setAssessmentsLoading] = useState<boolean>(true);
+    const [discountModalOpen, setDiscountModalOpen] = useState<boolean>(false);
+    const [discountEnabled, setDiscountEnabled] = useState<boolean>(false);
+    const [discountPercent, setDiscountPercent] = useState<number>(0);
+    const [applyToActiveInvoice, setApplyToActiveInvoice] = useState<boolean>(true);
+    const [savingDiscount, setSavingDiscount] = useState<boolean>(false);
 
     useEffect(() => {
         const fetchPlayerProfileAndStats = async () => {
@@ -134,6 +143,57 @@ export const PlayerProfileView: React.FC = () => {
         if (playerId) fetchPlayerProfileAndStats();
     }, [playerId]);
 
+    const openDiscountModal = () => {
+        if (!player) return;
+        const hasDiscount = Boolean(player.discounted) && Number(player.percentDiscount || 0) > 0;
+        setDiscountEnabled(hasDiscount);
+        setDiscountPercent(hasDiscount ? Number(player.percentDiscount) : 10);
+        setApplyToActiveInvoice(true);
+        setDiscountModalOpen(true);
+    };
+
+    const handleSaveDiscount = async () => {
+        if (!player?.id) return;
+        if (discountEnabled && (discountPercent < 0 || discountPercent > 100 || Number.isNaN(discountPercent))) {
+            message.error('Please enter a valid discount percentage between 0 and 100.');
+            return;
+        }
+        setSavingDiscount(true);
+        try {
+            const effectiveEnabled = discountEnabled && discountPercent > 0;
+            const res = await apiClient.put(`/players/${player.id}/discount`, {
+                discounted: effectiveEnabled,
+                percentDiscount: effectiveEnabled ? discountPercent : 0,
+                applyToActiveTermInvoice: applyToActiveInvoice,
+            });
+            const updatedInvoices = res.data?.body?.updatedActiveInvoices || 0;
+            setPlayer((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          discounted: effectiveEnabled,
+                          percentDiscount: effectiveEnabled ? discountPercent : 0,
+                      }
+                    : prev
+            );
+            message.success(
+                `Tuition discount updated${
+                    updatedInvoices > 0 ? ` (${updatedInvoices} active tuition invoice recalculated)` : ''
+                }.`
+            );
+            setDiscountModalOpen(false);
+        } catch (err: any) {
+            message.error(err.response?.data?.message || 'Failed to update tuition discount.');
+        } finally {
+            setSavingDiscount(false);
+        }
+    };
+
+    const centreFee = (() => {
+        const c = centres.find((item) => Number(item.id) === Number(player?.centreId));
+        return c ? Number(c.defaultTuitionFee) : 0;
+    })();
+
     if (loading) {
         return (
             <Card style={{ padding: '24px', borderRadius: '12px' }}>
@@ -203,6 +263,21 @@ export const PlayerProfileView: React.FC = () => {
                                     <Text strong copyable>{player.parentPhone}</Text>
                                 </div>
                             </div>
+                            {isCrossCentre && (
+                                <div className="meta-item">
+                                    <PercentageOutlined className="meta-icon" />
+                                    <div>
+                                        <div className="meta-label">Tuition Discount</div>
+                                        {player.discounted && Number(player.percentDiscount) > 0 ? (
+                                            <Tag color="green" style={{ marginTop: 2 }}>
+                                                {player.percentDiscount}% Tuition Discount
+                                            </Tag>
+                                        ) : (
+                                            <Tag style={{ marginTop: 2 }}>Standard Tuition (0%)</Tag>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
                         </Space>
                         <Button
                             type="dashed"
@@ -212,6 +287,16 @@ export const PlayerProfileView: React.FC = () => {
                         >
                             Edit Profile
                         </Button>
+                        {isCrossCentre && player.id && (
+                            <Button
+                                block
+                                icon={<PercentageOutlined />}
+                                style={{ marginTop: '8px' }}
+                                onClick={openDiscountModal}
+                            >
+                                Update Tuition Discount
+                            </Button>
+                        )}
                     </Card>
                 </Col>
 
@@ -398,6 +483,75 @@ export const PlayerProfileView: React.FC = () => {
                     </Card>
                 </Col>
             </Row>
+
+            <Modal
+                title={`Update Tuition Discount: ${player.playerName}`}
+                open={discountModalOpen}
+                onOk={handleSaveDiscount}
+                onCancel={() => setDiscountModalOpen(false)}
+                confirmLoading={savingDiscount}
+                okText="Save Discount"
+                destroyOnClose
+            >
+                <Space direction="vertical" style={{ width: '100%', margin: '12px 0' }} size="middle">
+                    <div>
+                        <Text strong style={{ display: 'block', marginBottom: 6 }}>
+                            Tuition Discount Status
+                        </Text>
+                        <Select
+                            style={{ width: '100%' }}
+                            size="large"
+                            value={discountEnabled ? 'TRUE' : 'FALSE'}
+                            onChange={(val) => {
+                                const enabled = val === 'TRUE';
+                                setDiscountEnabled(enabled);
+                                if (enabled && discountPercent <= 0) setDiscountPercent(10);
+                            }}
+                        >
+                            <Select.Option value="FALSE">No Discount (Full Tuition)</Select.Option>
+                            <Select.Option value="TRUE">Apply Percentage Discount</Select.Option>
+                        </Select>
+                    </div>
+                    {discountEnabled && (
+                        <div>
+                            <Text strong style={{ display: 'block', marginBottom: 6 }}>
+                                Discount Percentage (%)
+                            </Text>
+                            <InputNumber
+                                style={{ width: '100%' }}
+                                size="large"
+                                min={0}
+                                max={100}
+                                precision={2}
+                                value={discountPercent}
+                                onChange={(val) => setDiscountPercent(Number(val ?? 0))}
+                                suffix="%"
+                            />
+                        </div>
+                    )}
+                    {centreFee > 0 && (
+                        <Alert
+                            type={discountEnabled && discountPercent > 0 ? 'success' : 'info'}
+                            showIcon
+                            message={(() => {
+                                const pct = discountEnabled ? Math.min(100, Math.max(0, Number(discountPercent) || 0)) : 0;
+                                const savings = Math.round(((centreFee * pct) / 100) * 100) / 100;
+                                const net = Math.max(0, Math.round((centreFee - savings) * 100) / 100);
+                                return (
+                                    <span>
+                                        Base Tuition: <strong>₦{centreFee.toLocaleString()}</strong> → Net Tuition:{' '}
+                                        <strong>₦{net.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+                                        {pct > 0 ? ` (${pct}% off)` : ''}
+                                    </span>
+                                );
+                            })()}
+                        />
+                    )}
+                    <Checkbox checked={applyToActiveInvoice} onChange={(e) => setApplyToActiveInvoice(e.target.checked)}>
+                        Also recalculate current active term&apos;s unsettled tuition invoice
+                    </Checkbox>
+                </Space>
+            </Modal>
         </div>
     );
 };
