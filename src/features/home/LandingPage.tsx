@@ -492,10 +492,10 @@ export const LandingPage: React.FC = () => {
                     </span>
                     <h3>{centre.name}</h3>
                   </div>
-                  <div className="centre-fee">
+                  {/* <div className="centre-fee">
                     <strong>{centre.tuition}</strong>
                     <span>{centre.period}</span>
-                  </div>
+                  </div> */}
                 </div>
 
                 <p className="centre-desc">{centre.description}</p>
@@ -617,11 +617,11 @@ export const LandingPage: React.FC = () => {
             <h4>Contact Academy Office</h4>
             <div className="contact-line">
               <PhoneOutlined />
-              <a href="tel:+2348037629350">+234 (0) 803 762 9350</a>
+              <a href="tel:+2347081027745">+234 (0) 708 102 7745</a>
             </div>
             <div className="contact-line">
               <MailOutlined />
-              <a href="mailto:info@pioneersfootballacademy.com">info@pioneersfootballacademy.com</a>
+              <a href="mailto:pioneersfootballacademy@gmail.com">pioneersfootballacademy@gmail.com</a>
             </div>
             <div className="contact-line">
               <EnvironmentOutlined />
