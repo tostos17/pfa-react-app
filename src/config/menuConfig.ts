@@ -61,7 +61,8 @@ export const menuConfiguration: MenuItem[] = [
     roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'],
     children: [
       { key: '/info/news', label: 'News', path: '/info/news', roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'] },
-      { key: '/info/carousel', label: 'Website Carousel', path: '/info/carousel', roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'] }
+      { key: '/info/carousel', label: 'Website Carousel', path: '/info/carousel', roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'] },
+      { key: '/info/testimonials', label: 'Parent Testimonials', path: '/info/testimonials', roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'] }
     ]
   },
   {

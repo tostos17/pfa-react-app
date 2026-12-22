@@ -22,6 +22,7 @@ import { getAuthToken, getAuthUser } from '../../utils/authSession';
 import { PublicMatchCenter } from './PublicMatchCenter';
 import { PublicInformationHub } from './PublicInformationHub';
 import { PublicCarousel } from './PublicCarousel';
+import { PublicTestimonials } from './PublicTestimonials';
 import './LandingPage.scss';
 
 const PROGRAMS = [
@@ -176,6 +177,7 @@ export const LandingPage: React.FC = () => {
             <button type="button" onClick={() => scrollToSection('programs')}>Programs</button>
             <button type="button" onClick={() => scrollToSection('centres')}>Centres</button>
             <button type="button" onClick={() => scrollToSection('news')}>News</button>
+            <button type="button" onClick={() => scrollToSection('testimonials')}>Testimonials</button>
             <button type="button" onClick={() => scrollToSection('enroll')}>Enroll</button>
             <button type="button" onClick={() => scrollToSection('contact')}>Contact</button>
           </nav>
@@ -229,6 +231,7 @@ export const LandingPage: React.FC = () => {
             <button type="button" onClick={() => scrollToSection('programs')}>Youth Programs</button>
             <button type="button" onClick={() => scrollToSection('centres')}>Our Centres</button>
             <button type="button" onClick={() => scrollToSection('news')}>News & Announcements</button>
+            <button type="button" onClick={() => scrollToSection('testimonials')}>Parent Testimonials</button>
             <button type="button" onClick={() => scrollToSection('enroll')}>How to Enroll</button>
             <button type="button" onClick={() => scrollToSection('contact')}>Contact Us</button>
             <div className="mobile-nav-actions">
@@ -530,6 +533,9 @@ export const LandingPage: React.FC = () => {
       {/* ─── LIVE INFORMATION MANAGEMENT NEWSROOM ─── */}
       <PublicInformationHub />
 
+      {/* ─── PARENT TESTIMONIALS ─── */}
+      <PublicTestimonials />
+
       {/* ─── HOW ENROLLMENT WORKS ─── */}
       <section id="enroll" className="pfa-section pfa-enroll">
         <div className="pfa-container">
@@ -612,6 +618,7 @@ export const LandingPage: React.FC = () => {
               <li><button type="button" onClick={() => scrollToSection('programs')}>Youth Pathways</button></li>
               <li><button type="button" onClick={() => scrollToSection('centres')}>Owutu &amp; Agbede Centres</button></li>
               <li><button type="button" onClick={() => scrollToSection('news')}>News &amp; Announcements</button></li>
+              <li><button type="button" onClick={() => scrollToSection('testimonials')}>Parent Testimonials</button></li>
               <li><button type="button" onClick={() => navigate('/onboarding/parent')}>Parent Onboarding</button></li>
               <li><button type="button" onClick={() => navigate('/login')}>Member Portal Login</button></li>
             </ul>

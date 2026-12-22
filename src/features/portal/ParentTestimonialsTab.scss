@@ -1,0 +1,45 @@
+.parent-testimonials-tab {
+  .pt-hero-card {
+    .pt-hero-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+  }
+
+  .pt-item-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+
+    .ant-card-body {
+      flex: 1;
+    }
+
+    .pt-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pt-quote-body {
+      margin: 12px 0;
+      font-size: 14.5px;
+      line-height: 1.7;
+      color: #334155;
+      white-space: pre-line;
+      background: #f8fafc;
+      border-left: 3px solid #d9232a;
+      padding: 12px 14px;
+      border-radius: 6px;
+    }
+
+    .pt-author-meta {
+      margin-top: 8px;
+    }
+  }
+}

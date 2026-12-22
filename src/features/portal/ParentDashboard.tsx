@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Avatar, Tag, Row, Col, Typography, Spin, Timeline, Alert, Table, Select, Empty, Statistic, Tabs, Divider, Space, Button } from 'antd';
-import { UserOutlined, CalendarOutlined, TrophyOutlined, WalletOutlined, FileTextOutlined, UserAddOutlined } from '@ant-design/icons';
+import { UserOutlined, CalendarOutlined, TrophyOutlined, WalletOutlined, FileTextOutlined, UserAddOutlined, MessageOutlined } from '@ant-design/icons';
 import { apiClient } from '../../config/axios';
 import { LogoutButton } from '../auth/LogoutButton';
 import { getAuthToken } from '../../utils/authSession';
@@ -8,6 +8,7 @@ import { RegisterChildDrawer } from './RegisterChildDrawer';
 import { getCentreTagColor } from '../../context/CentreContext';
 import { PortalAssessmentsPanel } from '../assessments/PortalAssessmentsPanel';
 import { PlayerDevelopmentPanel } from '../physical/PlayerDevelopmentPanel';
+import { ParentTestimonialsTab } from './ParentTestimonialsTab';
 import './ParentDashboard.scss';
 
 const { Title, Text } = Typography;
@@ -513,6 +514,10 @@ export const ParentDashboard: React.FC = () => {
                             </Card>
                         </Col>
                     </Row>
+                </TabPane>
+                {/* TAB 4: Parent Testimonials */}
+                <TabPane tab={<span><MessageOutlined /> Testimonials</span>} key="testimonials">
+                    <ParentTestimonialsTab />
                 </TabPane>
             </Tabs>
 

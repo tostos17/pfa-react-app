@@ -17,6 +17,7 @@ import { FinanceLedger } from './features/finance/FinanceLedger'; // ◄ 1. Impo
 import { InvoicesPage } from './features/finance/InvoicesPage';
 import { InformationHubAdmin } from './features/admin/InformationHubAdmin';
 import { CarouselManager } from './features/admin/CarouselManager';
+import { TestimonialManager } from './features/admin/TestimonialManager';
 import { WebsiteAnalytics } from './features/admin/WebsiteAnalytics';
 import { MatchManagement } from './features/match/MatchManagement';
 import { TrainingManagement } from './features/training/TrainingManagement';
@@ -170,6 +171,10 @@ const router = createBrowserRouter([
               {
                 path: '/info/carousel',
                 element: <CarouselManager />,
+              },
+              {
+                path: '/info/testimonials',
+                element: <TestimonialManager />,
               },
               {
                 path: '/staff/view',

@@ -8,6 +8,7 @@ import { ParentsDirectory } from '../features/parents/ParentsDirectory';
 import { ParentChildrenRoster } from '../features/parents/ParentChildrenRoster';
 import { InvoicesPage } from '../features/finance/InvoicesPage';
 import { InformationHubAdmin } from '../features/admin/InformationHubAdmin';
+import { TestimonialManager } from '../features/admin/TestimonialManager';
 import { MatchManagement } from '../features/match/MatchManagement';
 
 export const AppRoutes: React.FC = () => {
@@ -29,6 +30,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/finance/ledger" element={<FinanceLedger />} />
           <Route path="/finance/invoices" element={<InvoicesPage />} />
           <Route path="/info/news" element={<InformationHubAdmin />} />
+          <Route path="/info/testimonials" element={<TestimonialManager />} />
           <Route path="/matches/dashboard" element={<MatchManagement />} />
           
           {/* Catch-all pattern dropping back gracefully to index root */}
