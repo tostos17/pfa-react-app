@@ -18,7 +18,7 @@ export interface ParentData {
   username?: string;
   firstName: string;
   lastName: string;
-  email: string;
+  email?: string | null;
   phone: string;
   address?: string;
 }

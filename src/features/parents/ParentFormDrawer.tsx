@@ -34,9 +34,13 @@ export const ParentFormDrawer: React.FC<DrawerProps> = ({ visible, onClose, pare
   const onFinish = async (values: any) => {
     setSubmitting(true);
     try {
+      const payload = {
+        ...values,
+        email: values.email?.trim() ? values.email.trim() : null,
+      };
       if (isEditMode && parentData) {
         // UPDATE Existing Parent
-        const response = await apiClient.put(`/auth/parents/${parentData.id}`, values);
+        const response = await apiClient.put(`/auth/parents/${parentData.id}`, payload);
         if (response.status === 200 && response.data?.success) {
           message.success('Guardian properties updated successfully.');
           onSuccess();
@@ -47,7 +51,7 @@ export const ParentFormDrawer: React.FC<DrawerProps> = ({ visible, onClose, pare
         }
       } else {
         // CREATE Fresh Parent
-        const response = await apiClient.post('/auth/register/parent', values);
+        const response = await apiClient.post('/auth/register/parent', payload);
         if ((response.status === 200 || response.status === 201) && response.data?.success) {
           message.success('New guardian entry filed into registry.');
           onSuccess();
@@ -133,16 +137,15 @@ export const ParentFormDrawer: React.FC<DrawerProps> = ({ visible, onClose, pare
             <Input placeholder="e.g. 08077777" />
           </Form.Item>
 
-          {/* FIXED: Email is now strictly required by backend @NotBlank */}
+          {/* Email is optional; validate format only when provided */}
           <Form.Item 
             name="email" 
-            label="Email Address" 
+            label="Email Address (Optional)" 
             rules={[
-              { required: true, message: 'Email address is required.' },
               { type: 'email', message: 'Invalid email address format.' }
             ]}
           >
-            <Input placeholder="guardian@domain.com" />
+            <Input placeholder="guardian@domain.com (optional)" />
           </Form.Item>
 
           {/* FIXED: Address is now strictly required by backend @NotBlank */}

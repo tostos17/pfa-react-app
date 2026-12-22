@@ -58,7 +58,11 @@ export const ParentOnboardingPage: React.FC = () => {
     }
     setRegistering(true);
     try {
-      const { confirmPassword: _c, ...payload } = values;
+      const { confirmPassword: _c, ...rest } = values;
+      const payload = {
+        ...rest,
+        email: rest.email?.trim() ? rest.email.trim() : null,
+      };
       await publicApi.post('/onboarding/parent/register', payload, {
         headers: { Authorization: `Bearer ${verificationToken}` },
       });
@@ -181,8 +185,8 @@ export const ParentOnboardingPage: React.FC = () => {
                 </Select>
               </Form.Item>
 
-              <Form.Item name="email" label={<Text style={{ color: 'rgba(255,255,255,0.8)' }}>Email Address</Text>} rules={[{ required: true }, { type: 'email' }]}>
-                <Input placeholder="guardian@email.com" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff' }} />
+              <Form.Item name="email" label={<Text style={{ color: 'rgba(255,255,255,0.8)' }}>Email Address (Optional)</Text>} rules={[{ type: 'email', message: 'Please enter a valid email address.' }]}>
+                <Input placeholder="guardian@email.com (optional)" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff' }} />
               </Form.Item>
 
               <Form.Item name="address" label={<Text style={{ color: 'rgba(255,255,255,0.8)' }}>Residential Address</Text>} rules={[{ required: true }]}>

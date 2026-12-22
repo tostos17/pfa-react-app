@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Table,
   Input,
@@ -101,7 +101,11 @@ const formatDisplayName = (name?: string) => {
     .join(' ');
 };
 
-export const PlayerRoster: React.FC = () => {
+interface PlayerRosterProps {
+  openCreateOnLoad?: boolean;
+}
+
+export const PlayerRoster: React.FC<PlayerRosterProps> = ({ openCreateOnLoad = false }) => {
   const { centres, selectedCentreId, setSelectedCentreId, isCrossCentre } = useCentre();
   const [profiles, setProfiles] = useState<PlayerProfileResponse[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -134,6 +138,7 @@ export const PlayerRoster: React.FC = () => {
   const [submittingDiscount, setSubmittingDiscount] = useState<boolean>(false);
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [pagination, setPagination] = useState<TablePaginationConfig>({
     current: 1,
@@ -181,6 +186,13 @@ export const PlayerRoster: React.FC = () => {
   useEffect(() => {
     fetchProfiles(1, pagination.pageSize || 10, searchQuery, selectedCentreId);
   }, [selectedCentreId]);
+
+  useEffect(() => {
+    if (openCreateOnLoad) {
+      setSelectedPlayer(null);
+      setDrawerOpen(true);
+    }
+  }, [openCreateOnLoad, location.key]);
 
   const displayedProfiles = useMemo(() => {
     if (statusFilter === 'ALL') return profiles;
@@ -835,6 +847,9 @@ export const PlayerRoster: React.FC = () => {
         onClose={() => {
           setDrawerOpen(false);
           setSelectedPlayer(null);
+          if (location.pathname === '/players/register') {
+            navigate('/players/view');
+          }
         }}
         playerData={selectedPlayer}
         onSuccess={() => fetchProfiles(pagination.current || 1)}

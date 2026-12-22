@@ -64,7 +64,7 @@ export const ConsentFormModal: React.FC<ConsentFormModalProps> = ({ visible, par
     { label: 'Full Name', value: `${data.formData.firstName} ${data.formData.lastName}` },
     { label: 'Relationship to Player', value: data.formData.relationship || '—' },
     { label: 'Mobile Number', value: data.formData.phone },
-    { label: 'Email Address', value: data.formData.email },
+    { label: 'Email Address', value: data.formData.email || '—' },
     { label: 'Residential Address', value: data.formData.address },
     { label: 'Occupation', value: data.formData.occupation || '—' },
     { label: 'Username', value: data.formData.username },

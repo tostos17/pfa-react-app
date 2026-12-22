@@ -2,7 +2,6 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { MainLayout } from '../components/layout/MainLayout';
 import { PlayerRoster } from '../features/players/PlayerRoster';
-import { RegisterPlayer } from '../features/players/RegisterPlayer';
 import { FinanceLedger } from '../features/finance/FinanceLedger';
 import { ParentsDirectory } from '../features/parents/ParentsDirectory';
 import { ParentChildrenRoster } from '../features/parents/ParentChildrenRoster';
@@ -22,7 +21,7 @@ export const AppRoutes: React.FC = () => {
           
           {/* Player Lifecycle Management Modules */}
           <Route path="players/roster" element={<PlayerRoster />} />
-          <Route path="players/register" element={<RegisterPlayer />} />
+          <Route path="players/register" element={<PlayerRoster openCreateOnLoad />} />
           <Route path="dashboard/parents" element={<ParentsDirectory />} />
           <Route path="dashboard/parents/register" element={<ParentsDirectory openCreateOnLoad />} />
           <Route path="dashboard/parents/:id" element={<ParentChildrenRoster />} />

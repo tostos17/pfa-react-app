@@ -263,7 +263,7 @@ export const ParentDashboard: React.FC = () => {
                                     Guardian Portal: {parent.firstName} {parent.lastName}
                                 </Title>
                                 <Text style={{ color: '#a0a0a0', fontSize: '14px', display: 'block', marginTop: '6px' }}>
-                                    Linked Parent Account • Email: {parent.email} | Phone: {parent.phone}
+                                    Linked Parent Account{parent.email ? ` • Email: ${parent.email}` : ''} • Phone: {parent.phone}
                                 </Text>
                             </div>
                             <LogoutButton className="portal-logout-btn" danger={false} />

@@ -6,7 +6,6 @@ import { DashboardLayout } from './components/layout/DashboardLayout';
 import { LoginView } from './features/auth/LoginView';
 import { ChangePasswordView } from './features/auth/ChangePasswordView';
 import { LandingPage } from './features/home/LandingPage';
-import { RegisterPlayer } from './features/players/RegisterPlayer';
 import { PlayerProfileView } from './features/players/PlayerProfileView';
 import { UpdatePlayerProfile } from './features/players/UpdatePlayerProfile';
 import { ParentsDirectory } from './features/parents/ParentsDirectory';
@@ -94,7 +93,7 @@ const router = createBrowserRouter([
               },
               {
                 path: '/players/register',
-                element: <RegisterPlayer />,
+                element: <PlayerRoster openCreateOnLoad />,
               },
               {
                 path: '/players/view',
