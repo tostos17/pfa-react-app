@@ -7,6 +7,7 @@ import { getAuthToken } from '../../utils/authSession';
 import { RegisterChildDrawer } from './RegisterChildDrawer';
 import { getCentreTagColor } from '../../context/CentreContext';
 import { PortalAssessmentsPanel } from '../assessments/PortalAssessmentsPanel';
+import { PlayerDevelopmentPanel } from '../physical/PlayerDevelopmentPanel';
 import './ParentDashboard.scss';
 
 const { Title, Text } = Typography;
@@ -447,6 +448,14 @@ export const ParentDashboard: React.FC = () => {
                                         </Timeline>
                                     )}
                                 </Card>
+                            </Col>
+
+                            <Col xs={24}>
+                                <PlayerDevelopmentPanel
+                                    development={childDetails.physicalDevelopment || null}
+                                    title={`${childDetails.child?.firstName}'s Physical Development (Weight, Height & Speed)`}
+                                    emptyDescription="No periodic weight, height, or speed measurements have been recorded for this child yet."
+                                />
                             </Col>
                         </Row>
                     )}

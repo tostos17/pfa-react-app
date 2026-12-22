@@ -1,0 +1,144 @@
+.physical-page-root {
+  padding: 24px;
+  max-width: 100%;
+
+  .physical-page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .kpi-card {
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(10, 34, 64, 0.05);
+    border-top: 3px solid #cbd5e1;
+
+    &.kpi-navy {
+      border-top-color: #0a2240;
+    }
+
+    &.kpi-emerald {
+      border-top-color: #16a34a;
+    }
+
+    &.kpi-crimson {
+      border-top-color: #d9232a;
+    }
+
+    &.kpi-purple {
+      border-top-color: #7c3aed;
+    }
+  }
+
+  .filter-bar-card,
+  .physical-content-card {
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(10, 34, 64, 0.05);
+  }
+
+  .metric-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+
+    .metric-val {
+      font-weight: 700;
+      font-size: 13px;
+      color: #0f172a;
+    }
+
+    .metric-delta {
+      font-size: 11px;
+    }
+  }
+}
+
+.physical-dev-panel {
+  .kpi-metric-card {
+    border-radius: 10px;
+    background: #fafcff;
+    border-top: 3px solid #cbd5e1;
+
+    &.kpi-weight {
+      border-top-color: #0a2240;
+    }
+
+    &.kpi-height {
+      border-top-color: #16a34a;
+    }
+
+    &.kpi-speed {
+      border-top-color: #d9232a;
+    }
+
+    &.kpi-bmi {
+      border-top-color: #7c3aed;
+    }
+
+    .kpi-sub-meta {
+      margin-top: 4px;
+    }
+  }
+
+  .history-header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+}
+
+.physical-trend-card {
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(10, 34, 64, 0.04);
+  height: 100%;
+
+  .trend-svg-wrapper {
+    width: 100%;
+  }
+
+  .trend-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+  }
+
+  .trend-hover-bar {
+    margin-top: 6px;
+    padding: 6px 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 11.5px;
+    color: #475569;
+    min-height: 30px;
+    display: flex;
+    align-items: center;
+  }
+}
+
+.sprint-calc-box {
+  background: #fff7ed;
+  border: 1px dashed #fb923c;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.batch-mode-banner {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #0a2240;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  color: #334155;
+}

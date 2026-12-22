@@ -5,6 +5,7 @@ import { apiClient } from '../../config/axios';
 import { LogoutButton } from '../auth/LogoutButton';
 import { getCentreTagColor } from '../../context/CentreContext';
 import { PortalAssessmentsPanel } from '../assessments/PortalAssessmentsPanel';
+import { PlayerDevelopmentPanel } from '../physical/PlayerDevelopmentPanel';
 import { TermlyRankingsBoard } from '../rankings/TermlyRankingsBoard';
 import './PlayerDashboard.scss';
 
@@ -44,7 +45,7 @@ export const PlayerDashboard: React.FC = () => {
         );
     }
 
-    const { player, upcomingTrainings, upcomingMatches, assessments = [] } = data;
+    const { player, upcomingTrainings, upcomingMatches, assessments = [], physicalDevelopment = null } = data;
     const profile = player.profile || {};
 
     return (
@@ -168,6 +169,15 @@ export const PlayerDashboard: React.FC = () => {
                 {/* Full-Width Termly Performance Rankings */}
                 <Col xs={24}>
                     <TermlyRankingsBoard currentPlayerId={Number(player.id)} embedded />
+                </Col>
+
+                {/* Full-Width Physical Development Progress Section */}
+                <Col xs={24}>
+                    <PlayerDevelopmentPanel
+                        development={physicalDevelopment}
+                        title="My Physical Development (Weight, Height & Speed)"
+                        emptyDescription="Your coaches have not logged any periodic weight, height, or speed measurements yet."
+                    />
                 </Col>
 
                 {/* Full-Width Technical Assessment Scores Section */}

@@ -16,7 +16,8 @@ export const menuConfiguration: MenuItem[] = [
     children: [
       { key: '/players/register', label: 'Register Player', path: '/players/register', roles: ['ROLE_ADMIN'] },
       { key: '/players/view', label: 'View Players', path: '/players/view', roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_COACH'] },
-      { key: '/players/assessments', label: 'Record Assessment Scores', path: '/players/assessments', roles: ['ROLE_COACH', 'ROLE_ADMIN', 'ROLE_DIRECTOR'] }
+      { key: '/players/assessments', label: 'Record Assessment Scores', path: '/players/assessments', roles: ['ROLE_COACH', 'ROLE_ADMIN', 'ROLE_DIRECTOR'] },
+      { key: '/players/physical-development', label: 'Physical Development', path: '/players/physical-development', roles: ['ROLE_COACH', 'ROLE_ADMIN', 'ROLE_DIRECTOR'] }
     ]
   },
   {

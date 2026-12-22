@@ -26,6 +26,7 @@ import { StaffDirectory } from './features/staff/StaffDirectory';
 import { ParentOnboardingPage } from './features/onboarding/ParentOnboardingPage';
 import { CentresManagement } from './features/settings/CentresManagement';
 import { AssessmentManagement } from './features/assessments/AssessmentManagement';
+import { PhysicalDevelopmentManagement } from './features/physical/PhysicalDevelopmentManagement';
 import { TermlyRankingsPage } from './features/rankings/TermlyRankingsPage';
 
 const UnauthorizedView = () => (
@@ -101,6 +102,10 @@ const router = createBrowserRouter([
               {
                 path: '/players/assessments',
                 element: <AssessmentManagement />,
+              },
+              {
+                path: '/players/physical-development',
+                element: <PhysicalDevelopmentManagement />,
               },
               {
                 path: '/players/profile/:playerId',

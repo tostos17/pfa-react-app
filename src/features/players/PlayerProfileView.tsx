@@ -3,7 +3,13 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Card, Row, Col, Avatar, Typography, Tag, Tabs, Descriptions, Button, Skeleton, Space, message, Divider, Statistic, Table, Modal, Select, InputNumber, Checkbox, Alert } from 'antd';
 import { ArrowLeftOutlined, UserOutlined, PhoneOutlined, HeartOutlined, TrophyOutlined, CalendarOutlined, StarOutlined, BankOutlined, PercentageOutlined } from '@ant-design/icons';
 import { apiClient } from '../../config/axios';
+import { extractBackendError } from '../../config/errorExtractor';
 import { useCentre, getCentreTagColor } from '../../context/CentreContext';
+import { hasAnyRole } from '../../utils/authRoles';
+import { getAuthUser } from '../../utils/authSession';
+import { PlayerDevelopmentPanel } from '../physical/PlayerDevelopmentPanel';
+import { RecordMeasurementDrawer } from '../physical/RecordMeasurementDrawer';
+import type { PhysicalRecordDto, PlayerDevelopmentSummary } from '../physical/types';
 import './PlayerProfileView.scss';
 
 const { Title, Text } = Typography;
@@ -63,7 +69,12 @@ export const PlayerProfileView: React.FC = () => {
     const [statsLoading, setStatsLoading] = useState<boolean>(true);
     const [assessments, setAssessments] = useState<any[]>([]);
     const [assessmentsLoading, setAssessmentsLoading] = useState<boolean>(true);
+    const [physicalDev, setPhysicalDev] = useState<PlayerDevelopmentSummary | null>(null);
+    const [physicalLoading, setPhysicalLoading] = useState<boolean>(true);
+    const [recordDrawerOpen, setRecordDrawerOpen] = useState<boolean>(false);
+    const [editingPhysicalRecord, setEditingPhysicalRecord] = useState<PhysicalRecordDto | null>(null);
     const [discountModalOpen, setDiscountModalOpen] = useState<boolean>(false);
+    const canDeletePhysical = hasAnyRole(getAuthUser()?.roles, ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ADMIN', 'DIRECTOR']);
     const [discountEnabled, setDiscountEnabled] = useState<boolean>(false);
     const [discountPercent, setDiscountPercent] = useState<number>(0);
     const [applyToActiveInvoice, setApplyToActiveInvoice] = useState<boolean>(true);
@@ -138,10 +149,52 @@ export const PlayerProfileView: React.FC = () => {
             } finally {
                 setAssessmentsLoading(false);
             }
+
+            try {
+                const physRes = await apiClient.get(`/physical-metrics/player/${playerId}`);
+                if (physRes.data?.success && physRes.data?.body) {
+                    setPhysicalDev(physRes.data.body);
+                }
+            } catch {
+                setPhysicalDev(null);
+            } finally {
+                setPhysicalLoading(false);
+            }
         };
 
         if (playerId) fetchPlayerProfileAndStats();
     }, [playerId]);
+
+    const refreshPhysicalDevelopment = async () => {
+        if (!playerId) return;
+        setPhysicalLoading(true);
+        try {
+            const [physRes, profRes] = await Promise.all([
+                apiClient.get(`/physical-metrics/player/${playerId}`),
+                apiClient.get(`/players/profile/${playerId}`),
+            ]);
+            if (physRes.data?.success && physRes.data?.body) {
+                setPhysicalDev(physRes.data.body);
+            }
+            if (profRes.data?.success && profRes.data?.body) {
+                setPlayer(profRes.data.body);
+            }
+        } catch {
+            // keep existing state on transient refresh error
+        } finally {
+            setPhysicalLoading(false);
+        }
+    };
+
+    const handleDeletePhysicalRecord = async (rec: PhysicalRecordDto) => {
+        try {
+            await apiClient.delete(`/physical-metrics/${rec.id}`);
+            message.success('Physical measurement deleted.');
+            await refreshPhysicalDevelopment();
+        } catch (err) {
+            message.error(extractBackendError(err).message || 'Failed to delete physical measurement.');
+        }
+    };
 
     const openDiscountModal = () => {
         if (!player) return;
@@ -479,10 +532,45 @@ export const PlayerProfileView: React.FC = () => {
                                     )}
                                 </div>
                             </Tabs.TabPane>
+
+                            <Tabs.TabPane tab={`Physical Development (${physicalDev?.totalRecords ?? 0})`} key="4">
+                                <div className="tab-pane-content">
+                                    <PlayerDevelopmentPanel
+                                        embedded
+                                        development={physicalDev}
+                                        loading={physicalLoading}
+                                        canDelete={canDeletePhysical}
+                                        onRecordNew={() => {
+                                            setEditingPhysicalRecord(null);
+                                            setRecordDrawerOpen(true);
+                                        }}
+                                        onEditRecord={(rec) => {
+                                            setEditingPhysicalRecord(rec);
+                                            setRecordDrawerOpen(true);
+                                        }}
+                                        onDeleteRecord={handleDeletePhysicalRecord}
+                                    />
+                                </div>
+                            </Tabs.TabPane>
                         </Tabs>
                     </Card>
                 </Col>
             </Row>
+
+            <RecordMeasurementDrawer
+                open={recordDrawerOpen}
+                onClose={() => {
+                    setRecordDrawerOpen(false);
+                    setEditingPhysicalRecord(null);
+                }}
+                onSuccess={async () => {
+                    setRecordDrawerOpen(false);
+                    setEditingPhysicalRecord(null);
+                    await refreshPhysicalDevelopment();
+                }}
+                editingRecord={editingPhysicalRecord}
+                lockedPlayer={player ? { id: player.id ?? player.playerId, name: player.playerName } : null}
+            />
 
             <Modal
                 title={`Update Tuition Discount: ${player.playerName}`}
