@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Table, Input, Button, Card, Row, Col, Space, Typography, message } from 'antd';
-import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, EyeOutlined, PhoneOutlined, KeyOutlined, PrinterOutlined } from '@ant-design/icons';
+import { SearchOutlined, ReloadOutlined, PlusOutlined, EditOutlined, EyeOutlined, PhoneOutlined, KeyOutlined, FileProtectOutlined } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import { apiClient } from '../../config/axios';
 import { ParentFormDrawer } from './ParentFormDrawer';
 import { GenerateAccessKeyModal } from '../onboarding/GenerateAccessKeyModal';
-import { ConsentFormModal } from '../onboarding/ConsentFormModal';
 import { hasAnyRole } from '../../utils/authRoles';
 import { getAuthUser } from '../../utils/authSession';
 import './ParentsDirectory.scss';
@@ -36,8 +35,6 @@ export const ParentsDirectory: React.FC<ParentsDirectoryProps> = ({ openCreateOn
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [selectedParent, setSelectedParent] = useState<ParentData | null>(null);
   const [keyModalOpen, setKeyModalOpen] = useState<boolean>(false);
-  const [consentModalOpen, setConsentModalOpen] = useState<boolean>(false);
-  const [consentParentId, setConsentParentId] = useState<number | null>(null);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -172,14 +169,6 @@ export const ParentsDirectory: React.FC<ParentsDirectoryProps> = ({ openCreateOn
               title="Edit parent"
             />
           )}
-          {isDirector && (
-            <Button
-              type="text"
-              icon={<PrinterOutlined style={{ color: '#52c41a' }} />}
-              onClick={() => { setConsentParentId(record.id); setConsentModalOpen(true); }}
-              title="View & print consent form"
-            />
-          )}
         </Space>
       ),
     },
@@ -193,6 +182,11 @@ export const ParentsDirectory: React.FC<ParentsDirectoryProps> = ({ openCreateOn
           <p style={{ color: '#8c8c8c', margin: 0, fontSize: '13px' }}>Manage primary contact keys, communication hooks, and billing linkages.</p>
         </div>
         <Space wrap>
+          {(isDirector || isAdmin) && (
+            <Button size="large" icon={<FileProtectOutlined />} onClick={() => navigate('/dashboard/parents/consent-forms')}>
+              Consent Forms
+            </Button>
+          )}
           {(isDirector || isAdmin) && (
             <Button type="primary" size="large" icon={<KeyOutlined />} onClick={() => setKeyModalOpen(true)}>
               Generate Access Key
@@ -257,12 +251,6 @@ export const ParentsDirectory: React.FC<ParentsDirectoryProps> = ({ openCreateOn
       <GenerateAccessKeyModal
         visible={keyModalOpen}
         onClose={() => setKeyModalOpen(false)}
-      />
-
-      <ConsentFormModal
-        visible={consentModalOpen}
-        parentId={consentParentId}
-        onClose={() => { setConsentModalOpen(false); setConsentParentId(null); }}
       />
     </div>
   );

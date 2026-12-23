@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Card, Descriptions, Space, Table, Tag, Typography, message, Tabs, Row, Col, Statistic } from 'antd';
-import { ArrowLeftOutlined, CalendarOutlined, HomeOutlined, MailOutlined, PhoneOutlined, TeamOutlined, HistoryOutlined, FileTextOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CalendarOutlined, HomeOutlined, MailOutlined, PhoneOutlined, TeamOutlined, HistoryOutlined, FileTextOutlined, FileProtectOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { apiClient } from '../../config/axios';
+import { hasAnyRole } from '../../utils/authRoles';
+import { getAuthUser } from '../../utils/authSession';
+import { ConsentFormModal } from '../onboarding/ConsentFormModal';
 
 const { Title, Text } = Typography;
 
@@ -101,6 +104,10 @@ export const ParentChildrenRoster: React.FC = () => {
   const [unsettledInvoices, setUnsettledInvoices] = useState<UnsettledInvoice[]>([]);
   const [aggregateSum, setAggregateSum] = useState<number>(0);
   const [financeLoading, setFinanceLoading] = useState(false);
+  const [consentModalOpen, setConsentModalOpen] = useState(false);
+  const [selectedConsentPlayerId, setSelectedConsentPlayerId] = useState<string | null>(null);
+
+  const canViewConsentForms = hasAnyRole(getAuthUser()?.roles, ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ADMIN', 'DIRECTOR']);
 
   const parentIdentifier = id || username || location.pathname.split('/').filter(Boolean).pop() || '';
 
@@ -207,13 +214,28 @@ export const ParentChildrenRoster: React.FC = () => {
       ),
     },
     {
-      title: 'Profile & Scores',
+      title: 'Actions',
       key: 'profile',
       align: 'center',
       render: (_, record) => (
-        <Button type="link" size="small" onClick={() => navigate(`/players/profile/${record.playerId}`)}>
-          View Profile &amp; Scores
-        </Button>
+        <Space size="small">
+          <Button type="link" size="small" onClick={() => navigate(`/players/profile/${record.playerId}`)}>
+            View Profile &amp; Scores
+          </Button>
+          {canViewConsentForms && (
+            <Button
+              type="link"
+              size="small"
+              icon={<FileProtectOutlined />}
+              onClick={() => {
+                setSelectedConsentPlayerId(record.playerId);
+                setConsentModalOpen(true);
+              }}
+            >
+              Consent Form
+            </Button>
+          )}
+        </Space>
       ),
     },
   ];
@@ -502,6 +524,15 @@ export const ParentChildrenRoster: React.FC = () => {
           ]}
         />
       </Card>
+
+      <ConsentFormModal
+        visible={consentModalOpen}
+        playerId={selectedConsentPlayerId}
+        onClose={() => {
+          setConsentModalOpen(false);
+          setSelectedConsentPlayerId(null);
+        }}
+      />
     </div>
   );
 };

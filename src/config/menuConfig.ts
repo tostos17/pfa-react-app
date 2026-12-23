@@ -26,7 +26,8 @@ export const menuConfiguration: MenuItem[] = [
     roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'],
     children: [
       { key: '/dashboard/parents/register', label: 'Add Guardian', path: '/dashboard/parents/register', roles: ['ROLE_ADMIN'] },
-      { key: '/dashboard/parents', label: 'View Guardians', path: '/dashboard/parents', roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'] }
+      { key: '/dashboard/parents', label: 'View Guardians', path: '/dashboard/parents', roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'] },
+      { key: '/dashboard/parents/consent-forms', label: 'Consent Forms', path: '/dashboard/parents/consent-forms', roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'] }
     ]
   },
   {

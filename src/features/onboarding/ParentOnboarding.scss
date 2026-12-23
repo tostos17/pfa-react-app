@@ -116,91 +116,155 @@
   }
 }
 
-/* Consent Form Print Styles */
+/* Consent Form Preview & Print Styles */
 .consent-form-print-area {
-  padding: 24px;
-  color: #000;
-  font-family: 'Times New Roman', serif;
+  padding: 16px 20px;
+  color: #1a202c;
+  font-family: inherit;
 
   .consent-header {
     text-align: center;
-    border-bottom: 2px solid #000;
-    padding-bottom: 16px;
-    margin-bottom: 24px;
+    border-bottom: 2px solid #0a2240;
+    padding-bottom: 14px;
+    margin-bottom: 20px;
 
     h2 {
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 700;
       margin: 0 0 4px 0;
       text-transform: uppercase;
-      letter-spacing: 1px;
+      letter-spacing: 0.6px;
+      color: #0a2240;
     }
 
     p {
-      font-size: 13px;
+      font-size: 12.5px;
       margin: 0;
       color: #555;
     }
   }
 
+  .consent-section {
+    margin-bottom: 20px;
+
+    .consent-section-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #ffffff;
+      background-color: #0a2240;
+      padding: 6px 12px;
+      border-radius: 4px;
+      margin: 0 0 12px 0;
+    }
+  }
+
+  .consent-child-header {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+
+    @media (max-width: 600px) {
+      flex-direction: column-reverse;
+    }
+  }
+
+  .consent-passport-wrap {
+    flex-shrink: 0;
+
+    .consent-passport-avatar {
+      border: 1px solid #d9d9d9;
+      border-radius: 6px;
+    }
+  }
+
   .consent-data-grid {
     display: grid;
-    grid-template-columns: 180px 1fr;
-    gap: 10px 16px;
-    margin-bottom: 28px;
-    font-size: 14px;
+    grid-template-columns: 165px 1fr;
+    gap: 8px 14px;
+    margin-bottom: 12px;
+    font-size: 13px;
 
     .data-label {
       font-weight: 600;
-      color: #333;
-      border-bottom: 1px dotted #ccc;
-      padding-bottom: 6px;
+      color: #4a5568;
+      border-bottom: 1px dotted #e2e8f0;
+      padding-bottom: 5px;
     }
 
     .data-value {
-      border-bottom: 1px dotted #ccc;
-      padding-bottom: 6px;
-      color: #111;
+      border-bottom: 1px dotted #e2e8f0;
+      padding-bottom: 5px;
+      color: #1a202c;
+      word-break: break-word;
     }
   }
 
   .consent-declaration {
-    margin-bottom: 32px;
+    margin-bottom: 24px;
 
     h3 {
-      font-size: 16px;
+      font-size: 13px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.5px;
-      margin-bottom: 12px;
-      border-left: 3px solid #000;
-      padding-left: 10px;
+      color: #ffffff;
+      background-color: #0a2240;
+      padding: 6px 12px;
+      border-radius: 4px;
+      margin: 0 0 12px 0;
+    }
+
+    .consent-lead-line {
+      font-size: 13px;
+      color: #1a202c;
+      margin: 0 0 10px 0;
     }
 
     blockquote {
-      border: 1px solid #ccc;
-      padding: 16px 20px;
+      border: 1px solid #cbd5e0;
+      border-left: 3px solid #0a2240;
+      background: #f8fafc;
+      padding: 12px 16px;
       font-size: 13px;
-      line-height: 1.8;
-      font-style: italic;
+      line-height: 1.7;
       color: #222;
       margin: 0;
       border-radius: 4px;
+    }
+
+    .consent-media-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #0a2240;
     }
   }
 
   .consent-signature {
     display: flex;
-    gap: 40px;
-    margin-top: 40px;
-    padding-top: 20px;
-    font-size: 14px;
+    gap: 32px;
+    margin-top: 24px;
+    padding-top: 8px;
+    font-size: 12.5px;
 
     .sig-line {
       flex: 1;
-      border-top: 1px solid #000;
-      padding-top: 6px;
       font-weight: 600;
+      color: #4a5568;
+
+      .sig-prefill {
+        min-height: 24px;
+        border-bottom: 1px solid #2d3748;
+        margin-bottom: 5px;
+        color: #1a202c;
+        font-weight: 500;
+      }
     }
   }
 }

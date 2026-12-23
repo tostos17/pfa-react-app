@@ -24,6 +24,7 @@ import { PlayerDashboard } from './features/portal/PlayerDashboard';
 import { ParentDashboard } from './features/portal/ParentDashboard';
 import { StaffDirectory } from './features/staff/StaffDirectory';
 import { ParentOnboardingPage } from './features/onboarding/ParentOnboardingPage';
+import { ConsentFormsPage } from './features/onboarding/ConsentFormsPage';
 import { CentresManagement } from './features/settings/CentresManagement';
 import { AssessmentManagement } from './features/assessments/AssessmentManagement';
 import { PhysicalDevelopmentManagement } from './features/physical/PhysicalDevelopmentManagement';
@@ -122,6 +123,15 @@ const router = createBrowserRouter([
               {
                 path: '/dashboard/parents/register',
                 element: <ParentsDirectory openCreateOnLoad />,
+              },
+              {
+                element: <ProtectedRoute allowedRoles={['ROLE_ADMIN', 'ROLE_DIRECTOR']} />,
+                children: [
+                  {
+                    path: '/dashboard/parents/consent-forms',
+                    element: <ConsentFormsPage />,
+                  },
+                ],
               },
               {
                 path: '/dashboard/parents/:id',

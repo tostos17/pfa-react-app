@@ -41,10 +41,12 @@ import {
   AppstoreOutlined,
   UnorderedListOutlined,
   CheckCircleOutlined,
+  FileProtectOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import { apiClient } from '../../config/axios';
 import { PlayerFormDrawer } from './PlayerFormDrawer';
+import { ConsentFormModal } from '../onboarding/ConsentFormModal';
 import { useCentre, getCentreTagColor } from '../../context/CentreContext';
 import './PlayerRoster.scss';
 
@@ -136,6 +138,10 @@ export const PlayerRoster: React.FC<PlayerRosterProps> = ({ openCreateOnLoad = f
   const [discountPercent, setDiscountPercent] = useState<number>(0);
   const [applyDiscountToActiveInvoice, setApplyDiscountToActiveInvoice] = useState<boolean>(true);
   const [submittingDiscount, setSubmittingDiscount] = useState<boolean>(false);
+
+  // Consent form modal states
+  const [consentModalOpen, setConsentModalOpen] = useState<boolean>(false);
+  const [consentPlayerId, setConsentPlayerId] = useState<string | null>(null);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -498,6 +504,20 @@ export const PlayerRoster: React.FC<PlayerRosterProps> = ({ openCreateOnLoad = f
             />
           </Tooltip>
           {isCrossCentre && (
+            <Tooltip title="View Consent Form">
+              <Button
+                type="text"
+                size="small"
+                className="roster-action-btn"
+                icon={<FileProtectOutlined />}
+                onClick={() => {
+                  setConsentPlayerId(record.playerId);
+                  setConsentModalOpen(true);
+                }}
+              />
+            </Tooltip>
+          )}
+          {isCrossCentre && (
             <Tooltip title="Manage Tuition Discount">
               <Button
                 type="text"
@@ -797,6 +817,20 @@ export const PlayerRoster: React.FC<PlayerRosterProps> = ({ openCreateOnLoad = f
                               />
                             </Tooltip>
                             {isCrossCentre && (
+                              <Tooltip title="View Consent Form">
+                                <Button
+                                  type="text"
+                                  size="small"
+                                  className="roster-action-btn"
+                                  icon={<FileProtectOutlined />}
+                                  onClick={() => {
+                                    setConsentPlayerId(record.playerId);
+                                    setConsentModalOpen(true);
+                                  }}
+                                />
+                              </Tooltip>
+                            )}
+                            {isCrossCentre && (
                               <Tooltip title="Manage Tuition Discount">
                                 <Button
                                   type="text"
@@ -1018,6 +1052,15 @@ export const PlayerRoster: React.FC<PlayerRosterProps> = ({ openCreateOnLoad = f
           </Select>
         </div>
       </Modal>
+
+      <ConsentFormModal
+        visible={consentModalOpen}
+        playerId={consentPlayerId}
+        onClose={() => {
+          setConsentModalOpen(false);
+          setConsentPlayerId(null);
+        }}
+      />
     </div>
   );
 };

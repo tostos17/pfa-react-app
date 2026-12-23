@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, Row, Col, Avatar, Typography, Tag, Tabs, Descriptions, Button, Skeleton, Space, message, Divider, Statistic, Table, Modal, Select, InputNumber, Checkbox, Alert } from 'antd';
-import { ArrowLeftOutlined, UserOutlined, PhoneOutlined, HeartOutlined, TrophyOutlined, CalendarOutlined, StarOutlined, BankOutlined, PercentageOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, UserOutlined, PhoneOutlined, HeartOutlined, TrophyOutlined, CalendarOutlined, StarOutlined, BankOutlined, PercentageOutlined, FileProtectOutlined } from '@ant-design/icons';
 import { apiClient } from '../../config/axios';
 import { extractBackendError } from '../../config/errorExtractor';
 import { useCentre, getCentreTagColor } from '../../context/CentreContext';
 import { hasAnyRole } from '../../utils/authRoles';
 import { getAuthUser } from '../../utils/authSession';
+import { ConsentFormModal } from '../onboarding/ConsentFormModal';
 import { PlayerDevelopmentPanel } from '../physical/PlayerDevelopmentPanel';
 import { RecordMeasurementDrawer } from '../physical/RecordMeasurementDrawer';
 import type { PhysicalRecordDto, PlayerDevelopmentSummary } from '../physical/types';
@@ -74,6 +75,7 @@ export const PlayerProfileView: React.FC = () => {
     const [recordDrawerOpen, setRecordDrawerOpen] = useState<boolean>(false);
     const [editingPhysicalRecord, setEditingPhysicalRecord] = useState<PhysicalRecordDto | null>(null);
     const [discountModalOpen, setDiscountModalOpen] = useState<boolean>(false);
+    const [consentModalOpen, setConsentModalOpen] = useState<boolean>(false);
     const canDeletePhysical = hasAnyRole(getAuthUser()?.roles, ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ADMIN', 'DIRECTOR']);
     const [discountEnabled, setDiscountEnabled] = useState<boolean>(false);
     const [discountPercent, setDiscountPercent] = useState<number>(0);
@@ -348,6 +350,16 @@ export const PlayerProfileView: React.FC = () => {
                                 onClick={openDiscountModal}
                             >
                                 Update Tuition Discount
+                            </Button>
+                        )}
+                        {isCrossCentre && (
+                            <Button
+                                block
+                                icon={<FileProtectOutlined />}
+                                style={{ marginTop: '8px' }}
+                                onClick={() => setConsentModalOpen(true)}
+                            >
+                                View Consent Form
                             </Button>
                         )}
                     </Card>
@@ -640,6 +652,12 @@ export const PlayerProfileView: React.FC = () => {
                     </Checkbox>
                 </Space>
             </Modal>
+
+            <ConsentFormModal
+                visible={consentModalOpen}
+                playerId={consentModalOpen ? player.playerId : null}
+                onClose={() => setConsentModalOpen(false)}
+            />
         </div>
     );
 };
