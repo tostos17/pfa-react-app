@@ -19,7 +19,7 @@ interface FormData {
   lastName: string;
   relationship: string;
   phone: string;
-  email: string;
+  email?: string | null;
   address: string;
   occupation: string;
   username: string;

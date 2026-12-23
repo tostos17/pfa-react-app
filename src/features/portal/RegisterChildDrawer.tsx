@@ -79,7 +79,7 @@ export const RegisterChildDrawer: React.FC<Props> = ({ open, onClose, onSuccess 
                 placeholder="Select training centre"
                 options={centres.map((c) => ({
                   value: c.id,
-                  label: `${c.name} (₦${Number(c.defaultTuitionFee).toLocaleString()}/term)`
+                  label: c.name,
                 }))}
               />
             </Form.Item>

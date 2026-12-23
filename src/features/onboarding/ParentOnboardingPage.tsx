@@ -8,8 +8,7 @@ import axios from 'axios';
 import { extractBackendError } from '../../config/errorExtractor';
 import './ParentOnboarding.scss';
 
-const { Title, Text } = Typography;
-const { Step } = Steps;
+const { Text } = Typography;
 
 // Plain axios instance — does NOT inject the pfa_token from localStorage
 const publicApi = axios.create({
@@ -26,7 +25,6 @@ export const ParentOnboardingPage: React.FC = () => {
   const [verificationToken, setVerificationToken] = useState<string>('');
   const [verifiedPhone, setVerifiedPhone] = useState<string>('');
   const [complete, setComplete] = useState(false);
-  const [healthyValue, setHealthyValue] = useState<string>('true');
 
   /* ── STEP 1: Verify access key ─────────────────────────────── */
   const handleVerify = async (values: { phone: string; accessKey: string }) => {
@@ -58,18 +56,29 @@ export const ParentOnboardingPage: React.FC = () => {
     }
     setRegistering(true);
     try {
-      const { confirmPassword: _c, ...rest } = values;
-      const payload = {
-        ...rest,
-        email: rest.email?.trim() ? rest.email.trim() : null,
-      };
+      const { confirmPassword: _c, email, ...rest } = values;
+      const trimmedEmail = typeof email === 'string' ? email.trim() : '';
+      const payload = trimmedEmail ? { ...rest, email: trimmedEmail } : { ...rest };
       await publicApi.post('/onboarding/parent/register', payload, {
         headers: { Authorization: `Bearer ${verificationToken}` },
       });
       setComplete(true);
     } catch (err) {
       const e = extractBackendError(err);
-      message.error(e.message);
+      if (e.validationErrors && Object.keys(e.validationErrors).length > 0) {
+        registerForm.setFields(
+          Object.entries(e.validationErrors).map(([name, errMsg]) => ({
+            name,
+            errors: [errMsg],
+          }))
+        );
+        const detail = Object.entries(e.validationErrors)
+          .map(([field, errMsg]) => `${field}: ${errMsg}`)
+          .join('; ');
+        message.error(detail || e.message);
+      } else {
+        message.error(e.message);
+      }
     } finally {
       setRegistering(false);
     }
@@ -111,10 +120,14 @@ export const ParentOnboardingPage: React.FC = () => {
 
         {/* Step indicator */}
         <div className="onboarding-step-indicator">
-          <Steps current={currentStep} size="small">
-            <Step title="Verify Identity" icon={<KeyOutlined />} />
-            <Step title="Complete Registration" icon={<UserAddOutlined />} />
-          </Steps>
+          <Steps
+            current={currentStep}
+            size="small"
+            items={[
+              { title: 'Verify Identity', icon: <KeyOutlined /> },
+              { title: 'Complete Registration', icon: <UserAddOutlined /> },
+            ]}
+          />
         </div>
 
         {/* ── STEP 1 ── */}
@@ -164,7 +177,7 @@ export const ParentOnboardingPage: React.FC = () => {
               showIcon
               style={{ marginBottom: 20, background: 'rgba(82,196,26,0.1)', border: '1px solid rgba(82,196,26,0.3)' }}
             />
-            <Form form={registerForm} layout="vertical" onFinish={handleRegister} size="large">
+            <Form form={registerForm} layout="vertical" onFinish={handleRegister} scrollToFirstError size="large">
               <Form.Item name="title" label={<Text style={{ color: 'rgba(255,255,255,0.8)' }}>Title (Optional)</Text>}>
                 <Select placeholder="Select title" allowClear style={{ background: 'rgba(255,255,255,0.06)' }}>
                   {['Mr', 'Mrs', 'Ms', 'Dr', 'Prof'].map(t => <Select.Option key={t} value={t}>{t}</Select.Option>)}
@@ -185,8 +198,30 @@ export const ParentOnboardingPage: React.FC = () => {
                 </Select>
               </Form.Item>
 
-              <Form.Item name="email" label={<Text style={{ color: 'rgba(255,255,255,0.8)' }}>Email Address (Optional)</Text>} rules={[{ type: 'email', message: 'Please enter a valid email address.' }]}>
-                <Input placeholder="guardian@email.com (optional)" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff' }} />
+              <Form.Item
+                name="email"
+                label={<Text style={{ color: 'rgba(255,255,255,0.8)' }}>Email Address (Optional)</Text>}
+                rules={[
+                  {
+                    validator: (_, value) => {
+                      const trimmed = typeof value === 'string' ? value.trim() : '';
+                      if (!trimmed) {
+                        return Promise.resolve();
+                      }
+                      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+                        return Promise.reject(new Error('Please enter a valid email address.'));
+                      }
+                      return Promise.resolve();
+                    },
+                  },
+                ]}
+              >
+                <Input
+                  type="text"
+                  inputMode="email"
+                  placeholder="guardian@email.com (optional)"
+                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff' }}
+                />
               </Form.Item>
 
               <Form.Item name="address" label={<Text style={{ color: 'rgba(255,255,255,0.8)' }}>Residential Address</Text>} rules={[{ required: true }]}>
