@@ -19,6 +19,7 @@ interface LedgerEntry {
     centreName?: string | null;
     broughtForward: number;
     termTuition: number;
+    termAdjustments?: number;
     nonFeeCharges: number;
     totalPaid: number;
     outstanding: number;
@@ -64,6 +65,8 @@ interface CentreFinanceMetrics {
     tuitionInvoiced: number;
     otherInvoiced: number;
     totalInvoiced: number;
+    totalAdjustments?: number;
+    waivedInvoicesCount?: number;
     totalCollected: number;
     totalOutstanding: number;
     collectionRatePct: number;
@@ -88,6 +91,8 @@ interface FinancialOverviewDTO {
         tuitionInvoiced: number;
         otherInvoiced: number;
         totalInvoiced: number;
+        totalAdjustments?: number;
+        waivedInvoicesCount?: number;
         totalCollected: number;
         totalOutstanding: number;
         collectionRatePct: number;
@@ -314,6 +319,21 @@ export const FinanceLedger: React.FC = () => {
         { title: 'Category Group', dataIndex: 'category', key: 'category', width: 120 },
         { title: 'Bf Balance', dataIndex: 'broughtForward', key: 'broughtForward', align: 'right', width: 120, render: (val) => `₦${Number(val || 0).toLocaleString()}` },
         { title: 'Tuition Fee', dataIndex: 'termTuition', key: 'termTuition', align: 'right', width: 120, render: (val) => `₦${Number(val || 0).toLocaleString()}` },
+        {
+            title: 'Adjustments',
+            dataIndex: 'termAdjustments',
+            key: 'termAdjustments',
+            align: 'right',
+            width: 125,
+            render: (val) => {
+                const amt = Number(val || 0);
+                return amt > 0 ? (
+                    <Tag color="purple" style={{ margin: 0 }}>-₦{amt.toLocaleString()}</Tag>
+                ) : (
+                    <Text type="secondary">—</Text>
+                );
+            }
+        },
         { title: 'Other Charges', dataIndex: 'nonFeeCharges', key: 'nonFeeCharges', align: 'right', width: 120, render: (val) => `₦${Number(val || 0).toLocaleString()}` },
         { title: 'Total Paid', dataIndex: 'totalPaid', key: 'totalPaid', align: 'right', width: 120, render: (val) => <Text style={{ color: '#00b074' }}>₦{Number(val || 0).toLocaleString()}</Text> },
         { title: 'Outstanding Balance', dataIndex: 'outstanding', key: 'outstanding', align: 'right', width: 140, render: (val) => <Tag color={val > 0 ? 'red' : 'green'}>₦{Number(val || 0).toLocaleString()}</Tag> }
@@ -414,6 +434,8 @@ export const FinanceLedger: React.FC = () => {
             tuitionInvoiced: c.tuitionInvoiced,
             otherInvoiced: c.otherInvoiced,
             totalInvoiced: c.totalInvoiced,
+            totalAdjustments: Number(c.totalAdjustments || 0),
+            waivedInvoicesCount: Number(c.waivedInvoicesCount || 0),
             totalCollected: c.totalCollected,
             totalOutstanding: c.totalOutstanding,
             collectionRatePct: c.collectionRatePct,
@@ -430,6 +452,8 @@ export const FinanceLedger: React.FC = () => {
             tuitionInvoiced: 0,
             otherInvoiced: 0,
             totalInvoiced: 0,
+            totalAdjustments: 0,
+            waivedInvoicesCount: 0,
             totalCollected: 0,
             totalOutstanding: 0,
             collectionRatePct: null,
@@ -446,6 +470,8 @@ export const FinanceLedger: React.FC = () => {
             tuitionInvoiced: overview.consolidated.tuitionInvoiced,
             otherInvoiced: overview.consolidated.otherInvoiced,
             totalInvoiced: overview.consolidated.totalInvoiced,
+            totalAdjustments: Number(overview.consolidated.totalAdjustments || 0),
+            waivedInvoicesCount: Number(overview.consolidated.waivedInvoicesCount || 0),
             totalCollected: overview.consolidated.totalCollected,
             totalOutstanding: overview.consolidated.totalOutstanding,
             collectionRatePct: overview.consolidated.collectionRatePct,
@@ -498,6 +524,22 @@ export const FinanceLedger: React.FC = () => {
             key: 'totalInvoiced',
             align: 'right',
             render: (v: number, row) => <Text strong={row.type === 'TOTAL'}>{formatNaira(v)}</Text>
+        },
+        {
+            title: 'Adjustments / Waivers',
+            dataIndex: 'totalAdjustments',
+            key: 'totalAdjustments',
+            align: 'right',
+            render: (v: number, row) => {
+                const amt = Number(v || 0);
+                if (amt <= 0 && !row.waivedInvoicesCount) return <Text type="secondary">—</Text>;
+                return (
+                    <Text strong={row.type === 'TOTAL'} style={{ color: '#722ed1' }}>
+                        -{formatNaira(amt)}
+                        {row.waivedInvoicesCount > 0 ? ` (${row.waivedInvoicesCount}w)` : ''}
+                    </Text>
+                );
+            }
         },
         {
             title: 'Cash Collected',
@@ -610,6 +652,16 @@ export const FinanceLedger: React.FC = () => {
                                                 <Text type="secondary" style={{ fontSize: 12 }}>
                                                     Tuition: {formatNaira(overview.consolidated.tuitionInvoiced)} • Other: {formatNaira(overview.consolidated.otherInvoiced)}
                                                 </Text>
+                                                {(Number(overview.consolidated.totalAdjustments || 0) > 0 || Number(overview.consolidated.waivedInvoicesCount || 0) > 0) && (
+                                                    <div style={{ marginTop: 4 }}>
+                                                        <Tag color="purple" style={{ margin: 0, fontSize: 11 }}>
+                                                            Adjustments: -{formatNaira(overview.consolidated.totalAdjustments)}
+                                                            {Number(overview.consolidated.waivedInvoicesCount || 0) > 0
+                                                                ? ` • ${overview.consolidated.waivedInvoicesCount} waived`
+                                                                : ''}
+                                                        </Tag>
+                                                    </div>
+                                                )}
                                             </Card>
                                         </Col>
                                         <Col xs={24} sm={12} lg={6}>
@@ -737,7 +789,15 @@ export const FinanceLedger: React.FC = () => {
                                                     <Divider style={{ margin: '12px 0 8px' }} />
                                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                         <Text type="secondary" style={{ fontSize: 12 }}>Collection Rate</Text>
-                                                        <Text strong style={{ fontSize: 12 }}>{c.collectionRatePct}%</Text>
+                                                        <Space size={6}>
+                                                            {Number(c.totalAdjustments || 0) > 0 && (
+                                                                <Tag color="purple" style={{ margin: 0, fontSize: 11 }}>
+                                                                    Adj: -{formatNaira(c.totalAdjustments)}
+                                                                    {Number(c.waivedInvoicesCount || 0) > 0 ? ` (${c.waivedInvoicesCount} waived)` : ''}
+                                                                </Tag>
+                                                            )}
+                                                            <Text strong style={{ fontSize: 12 }}>{c.collectionRatePct}%</Text>
+                                                        </Space>
                                                     </div>
                                                     <Progress percent={Math.min(100, Math.round(c.collectionRatePct))} size="small" showInfo={false} />
                                                     {Object.keys(c.expenseBreakdownByCategory).length > 0 && (

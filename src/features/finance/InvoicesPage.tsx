@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Table, Card, Tag, Select, Button, Space, Typography, message, Modal, Form, Input, InputNumber, Radio, Alert } from 'antd';
-import { PlusOutlined, FileTextOutlined, HistoryOutlined, BankOutlined } from '@ant-design/icons';
+import { PlusOutlined, FileTextOutlined, HistoryOutlined, BankOutlined, SlidersOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { apiClient } from '../../config/axios';
 import { useCentre, getCentreTagColor } from '../../context/CentreContext';
+import { InvoiceAdjustmentModal } from './InvoiceAdjustmentModal';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -20,6 +21,7 @@ interface InvoiceResponse {
   grossAmount?: number;
   discountPercent?: number;
   discountAmount?: number;
+  adjustmentAmount?: number;
   totalAmount: number;
   amountDue: number;
   category: string;
@@ -39,6 +41,7 @@ interface LedgerEntry {
   percentDiscount?: number;
   broughtForward: number;
   termTuition: number;
+  termAdjustments?: number;
   nonFeeCharges: number;
   totalPaid: number;
   outstanding: number;
@@ -124,6 +127,15 @@ export const InvoicesPage: React.FC = () => {
   const [selectedInvoiceForHistory, setSelectedInvoiceForHistory] = useState<InvoiceResponse | null>(null);
   const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
+
+  // Invoice Adjustment & Proration modal controls
+  const [isAdjustmentModalVisible, setIsAdjustmentModalVisible] = useState<boolean>(false);
+  const [selectedInvoiceForAdjustment, setSelectedInvoiceForAdjustment] = useState<InvoiceResponse | null>(null);
+
+  const openAdjustmentModal = (record: InvoiceResponse) => {
+    setSelectedInvoiceForAdjustment(record);
+    setIsAdjustmentModalVisible(true);
+  };
 
   const openHistoryModal = async (record: InvoiceResponse) => {
     setSelectedInvoiceForHistory(record);
@@ -346,19 +358,28 @@ export const InvoicesPage: React.FC = () => {
       align: 'right',
       render: (val, record) => {
         const hasDiscount = Number(record.discountPercent || 0) > 0;
-        if (!hasDiscount) {
+        const adjAmt = Number(record.adjustmentAmount || 0);
+        const hasAdjustment = adjAmt > 0;
+        if (!hasDiscount && !hasAdjustment) {
           return `₦${val.toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
         }
         return (
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontWeight: 600 }}>₦{val.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
-            <div style={{ fontSize: 11 }}>
-              <Text delete type="secondary" style={{ marginRight: 4 }}>
+            <div style={{ fontSize: 11, display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 4 }}>
+              <Text delete type="secondary">
                 ₦{Number(record.grossAmount ?? val).toLocaleString(undefined, { minimumFractionDigits: 2 })}
               </Text>
-              <Tag color="green" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
-                -{record.discountPercent}%
-              </Tag>
+              {hasDiscount && (
+                <Tag color="green" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+                  -{record.discountPercent}%
+                </Tag>
+              )}
+              {hasAdjustment && (
+                <Tag color="purple" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+                  Adj -₦{adjAmt.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </Tag>
+              )}
             </div>
           </div>
         );
@@ -369,11 +390,16 @@ export const InvoicesPage: React.FC = () => {
       dataIndex: 'amountDue',
       key: 'amountDue',
       align: 'right',
-      render: (val) => val === 0 ? (
-        <Tag color="green">Settled</Tag>
-      ) : (
-        <Tag color="red" style={{ fontWeight: 600 }}>₦{val.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Tag>
-      )
+      render: (val, record) => {
+        if (String(record.status || '').toUpperCase() === 'WAIVED') {
+          return <Tag color="purple">Waived</Tag>;
+        }
+        return val === 0 ? (
+          <Tag color="green">Settled</Tag>
+        ) : (
+          <Tag color="red" style={{ fontWeight: 600 }}>₦{val.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Tag>
+        );
+      }
     },
     {
       title: 'Status',
@@ -383,6 +409,7 @@ export const InvoicesPage: React.FC = () => {
       render: (status: string) => {
         let color = 'default';
         if (status === 'SETTLED') color = 'green';
+        if (status === 'WAIVED') color = 'purple';
         if (status === 'PARTIALLY_PAID') color = 'orange';
         if (status === 'UNSETTLED') color = 'red';
         return <Tag color={color} style={{ fontWeight: 600 }}>{status}</Tag>;
@@ -392,15 +419,29 @@ export const InvoicesPage: React.FC = () => {
       title: 'Actions',
       key: 'actions',
       align: 'center',
-      render: (_, record) => (
-        <Button 
-          type="link" 
-          icon={<HistoryOutlined />} 
-          onClick={() => openHistoryModal(record)}
-        >
-          History
-        </Button>
-      )
+      render: (_, record) => {
+        const isClosed = record.status === 'WAIVED' || record.amountDue <= 0;
+        return (
+          <Space size={4}>
+            <Button
+              type="link"
+              size="small"
+              icon={<SlidersOutlined />}
+              onClick={() => openAdjustmentModal(record)}
+            >
+              {isClosed ? 'Adjustments' : 'Adjust / Waive'}
+            </Button>
+            <Button
+              type="link"
+              size="small"
+              icon={<HistoryOutlined />}
+              onClick={() => openHistoryModal(record)}
+            >
+              History
+            </Button>
+          </Space>
+        );
+      }
     }
   ];
 
@@ -467,6 +508,7 @@ export const InvoicesPage: React.FC = () => {
               <Option value="UNSETTLED">Unsettled</Option>
               <Option value="PARTIALLY_PAID">Partially Paid</Option>
               <Option value="SETTLED">Settled</Option>
+              <Option value="WAIVED">Waived</Option>
             </Select>
           </Space>
 
@@ -781,6 +823,20 @@ export const InvoicesPage: React.FC = () => {
           ]}
         />
       </Modal>
+
+      {/* Invoice Adjustment, Proration & Waiver Modal */}
+      <InvoiceAdjustmentModal
+        open={isAdjustmentModalVisible}
+        invoice={selectedInvoiceForAdjustment}
+        onClose={() => {
+          setIsAdjustmentModalVisible(false);
+          setSelectedInvoiceForAdjustment(null);
+        }}
+        onUpdated={() => {
+          void fetchInvoices(statusFilter, sessionFilter, termFilter, selectedCentreId);
+          void fetchLedgerAccounts();
+        }}
+      />
     </div>
   );
 };

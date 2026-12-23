@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Avatar, Tag, Row, Col, Typography, Spin, Timeline, Alert, Table, Select, Empty, Statistic, Tabs, Divider, Space, Button } from 'antd';
+import { Card, Avatar, Tag, Row, Col, Typography, Spin, Timeline, Alert, Table, Select, Empty, Statistic, Tabs, Divider, Space, Button, Radio, Tooltip } from 'antd';
 import { UserOutlined, CalendarOutlined, TrophyOutlined, WalletOutlined, FileTextOutlined, UserAddOutlined, MessageOutlined } from '@ant-design/icons';
 import { apiClient } from '../../config/axios';
 import { LogoutButton } from '../auth/LogoutButton';
@@ -9,6 +9,8 @@ import { getCentreTagColor } from '../../context/CentreContext';
 import { PortalAssessmentsPanel } from '../assessments/PortalAssessmentsPanel';
 import { PlayerDevelopmentPanel } from '../physical/PlayerDevelopmentPanel';
 import { ParentTestimonialsTab } from './ParentTestimonialsTab';
+import { ADJUSTMENT_TYPE_LABELS } from '../finance/invoiceAdjustmentApi';
+import type { InvoiceAdjustmentType } from '../finance/invoiceAdjustmentApi';
 import './ParentDashboard.scss';
 
 const { Title, Text } = Typography;
@@ -24,6 +26,7 @@ export const ParentDashboard: React.FC = () => {
     const [registerOpen, setRegisterOpen] = useState<boolean>(false);
     const [reloadKey, setReloadKey] = useState<number>(0);
     const [activePortalTab, setActivePortalTab] = useState<string>('athletes');
+    const [invoiceViewFilter, setInvoiceViewFilter] = useState<'OUTSTANDING' | 'ALL'>('OUTSTANDING');
 
     useEffect(() => {
         const fetchDashboard = async () => {
@@ -79,12 +82,19 @@ export const ParentDashboard: React.FC = () => {
 
     const { parent, children, invoices = [], payments = [], assessments = [], financialSummary } = dashboardData;
 
-    // Calculate outstanding financial metrics using server-computed net discounted balances
-    const outstandingInvoices = invoices.filter((inv: any) => inv.status !== 'PAID' && inv.status !== 'SETTLED');
+    // Calculate outstanding financial metrics using server-computed net balances
+    const outstandingInvoices = invoices.filter(
+        (inv: any) => inv.status !== 'PAID' && inv.status !== 'SETTLED' && inv.status !== 'WAIVED'
+    );
+    const displayedInvoices = invoiceViewFilter === 'ALL' ? invoices : outstandingInvoices;
     const totalDiscountSavings =
         financialSummary?.totalDiscountSavings !== undefined
             ? Number(financialSummary.totalDiscountSavings)
             : invoices.reduce((sum: number, inv: any) => sum + (Number(inv.discountAmount) || 0), 0);
+    const totalAdjustmentSavings =
+        financialSummary?.totalAdjustmentSavings !== undefined
+            ? Number(financialSummary.totalAdjustmentSavings)
+            : invoices.reduce((sum: number, inv: any) => sum + (Number(inv.adjustmentAmount) || 0), 0);
     const outstandingBalance =
         financialSummary?.totalOutstanding !== undefined
             ? Number(financialSummary.totalOutstanding)
@@ -95,6 +105,10 @@ export const ParentDashboard: React.FC = () => {
     );
     const outstandingDiscountTotal = outstandingInvoices.reduce(
         (sum: number, inv: any) => sum + Number(inv.discountAmount ?? 0),
+        0
+    );
+    const outstandingAdjustmentTotal = outstandingInvoices.reduce(
+        (sum: number, inv: any) => sum + Number(inv.adjustmentAmount ?? 0),
         0
     );
 
@@ -137,8 +151,8 @@ export const ParentDashboard: React.FC = () => {
             align: 'right' as const,
             render: (gross: number, record: any) => {
                 const grossVal = Number(gross ?? record.amount ?? 0);
-                const hasDiscount = Number(record.discountPercent || 0) > 0;
-                return hasDiscount ? (
+                const hasReduction = Number(record.discountPercent || 0) > 0 || Number(record.adjustmentAmount || 0) > 0;
+                return hasReduction ? (
                     <Text delete type="secondary">₦{grossVal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text>
                 ) : (
                     <Text>₦{grossVal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text>
@@ -164,6 +178,47 @@ export const ParentDashboard: React.FC = () => {
             }
         },
         {
+            title: 'Term Adjustment',
+            dataIndex: 'adjustmentAmount',
+            key: 'adjustmentAmount',
+            align: 'right' as const,
+            render: (adj: number, record: any) => {
+                const adjAmt = Number(adj || 0);
+                if (adjAmt <= 0) {
+                    return <Text type="secondary">—</Text>;
+                }
+                const activeAdjustments = Array.isArray(record.adjustments)
+                    ? record.adjustments.filter((a: any) => Number(a.amount) > 0)
+                    : [];
+                const latestReason = activeAdjustments[0]?.reason;
+                const latestType = activeAdjustments[0]?.type as InvoiceAdjustmentType | undefined;
+                const tooltipText =
+                    activeAdjustments.length > 0
+                        ? activeAdjustments
+                              .map(
+                                  (a: any) =>
+                                      `${ADJUSTMENT_TYPE_LABELS[a.type as InvoiceAdjustmentType] || a.type}: ${a.reason}`
+                              )
+                              .join(' | ')
+                        : 'Term-specific tuition adjustment';
+
+                return (
+                    <Tooltip title={tooltipText}>
+                        <div style={{ textAlign: 'right' }}>
+                            <Tag color="purple" style={{ fontWeight: 600, margin: 0 }}>
+                                -₦{adjAmt.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                            </Tag>
+                            {(latestType || latestReason) && (
+                                <div style={{ fontSize: 11, color: '#722ed1', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginLeft: 'auto' }}>
+                                    {latestType ? ADJUSTMENT_TYPE_LABELS[latestType] || latestType : latestReason}
+                                </div>
+                            )}
+                        </div>
+                    </Tooltip>
+                );
+            }
+        },
+        {
             title: 'Net Billed',
             dataIndex: 'amount',
             key: 'amount',
@@ -176,6 +231,9 @@ export const ParentDashboard: React.FC = () => {
             key: 'amountDue',
             align: 'right' as const,
             render: (due: number, record: any) => {
+                if (String(record.status || '').toUpperCase() === 'WAIVED') {
+                    return <Tag color="purple">Waived</Tag>;
+                }
                 const dueVal = Number(due ?? record.amount ?? 0);
                 return dueVal === 0 ? (
                     <Tag color="green">Settled</Tag>
@@ -191,7 +249,14 @@ export const ParentDashboard: React.FC = () => {
             dataIndex: 'status',
             key: 'status',
             render: (status: string) => {
-                const color = status === 'PAID' || status === 'SETTLED' ? 'green' : status === 'PARTIALLY_PAID' ? 'orange' : 'volcano';
+                const color =
+                    status === 'WAIVED'
+                        ? 'purple'
+                        : status === 'PAID' || status === 'SETTLED'
+                          ? 'green'
+                          : status === 'PARTIALLY_PAID'
+                            ? 'orange'
+                            : 'volcano';
                 return <Tag color={color}>{status || 'PENDING'}</Tag>;
             }
         }
@@ -287,12 +352,19 @@ export const ParentDashboard: React.FC = () => {
                                         prefix="₦" 
                                         valueStyle={{ color: outstandingBalance > 0 ? '#ff4d4f' : '#52c41a', fontWeight: 'bold' }} 
                                     />
-                                    {totalDiscountSavings > 0 && (
-                                        <div style={{ marginTop: 6 }}>
-                                            <Tag color="green" style={{ margin: 0, fontWeight: 500 }}>
-                                                Includes ₦{totalDiscountSavings.toLocaleString(undefined, { minimumFractionDigits: 2 })} tuition discount
-                                            </Tag>
-                                        </div>
+                                    {(totalDiscountSavings > 0 || totalAdjustmentSavings > 0) && (
+                                        <Space direction="vertical" size={4} style={{ marginTop: 6, alignItems: 'flex-end', width: '100%' }}>
+                                            {totalDiscountSavings > 0 && (
+                                                <Tag color="green" style={{ margin: 0, fontWeight: 500 }}>
+                                                    Includes ₦{totalDiscountSavings.toLocaleString(undefined, { minimumFractionDigits: 2 })} tuition discount
+                                                </Tag>
+                                            )}
+                                            {totalAdjustmentSavings > 0 && (
+                                                <Tag color="purple" style={{ margin: 0, fontWeight: 500 }}>
+                                                    Includes ₦{totalAdjustmentSavings.toLocaleString(undefined, { minimumFractionDigits: 2 })} term adjustment / waiver
+                                                </Tag>
+                                            )}
+                                        </Space>
                                     )}
                                 </div>
                             </Col>
@@ -477,28 +549,58 @@ export const ParentDashboard: React.FC = () => {
                 <TabPane tab={<span><WalletOutlined /> Invoices & Payments</span>} key="finances">
                     <Row gutter={[24, 24]}>
                         <Col span={24}>
-                            <Card title={<span><FileTextOutlined style={{ color: '#1890ff' }} /> Outstanding Invoices</span>} className="portal-premium-card" style={{ marginBottom: '24px' }}>
-                                {outstandingDiscountTotal > 0 && (
+                            <Card
+                                title={<span><FileTextOutlined style={{ color: '#1890ff' }} /> {invoiceViewFilter === 'ALL' ? 'All Invoices' : 'Outstanding Invoices'}</span>}
+                                extra={
+                                    <Radio.Group
+                                        size="small"
+                                        value={invoiceViewFilter}
+                                        onChange={(e) => setInvoiceViewFilter(e.target.value)}
+                                        buttonStyle="solid"
+                                    >
+                                        <Radio.Button value="OUTSTANDING">Outstanding ({outstandingInvoices.length})</Radio.Button>
+                                        <Radio.Button value="ALL">All ({invoices.length})</Radio.Button>
+                                    </Radio.Group>
+                                }
+                                className="portal-premium-card"
+                                style={{ marginBottom: '24px' }}
+                            >
+                                {(outstandingDiscountTotal > 0 || outstandingAdjustmentTotal > 0) && (
                                     <Alert
                                         type="success"
                                         showIcon
                                         style={{ marginBottom: 16 }}
                                         message={
                                             <span>
-                                                Tuition discount applied — Gross: <strong>₦{outstandingGrossTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
-                                                {' '}− Discount: <strong>₦{outstandingDiscountTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+                                                Fee reductions applied — Gross: <strong>₦{outstandingGrossTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+                                                {outstandingDiscountTotal > 0 && (
+                                                    <> − Discount: <strong>₦{outstandingDiscountTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong></>
+                                                )}
+                                                {outstandingAdjustmentTotal > 0 && (
+                                                    <> − Term Adjustment: <strong>₦{outstandingAdjustmentTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong></>
+                                                )}
                                                 {' '}→ Net Outstanding: <strong>₦{outstandingBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
                                             </span>
                                         }
                                     />
                                 )}
                                 <Table 
-                                    dataSource={outstandingInvoices} 
+                                    dataSource={displayedInvoices} 
                                     columns={invoiceColumns} 
                                     rowKey="id" 
                                     scroll={{ x: 'max-content' }}
                                     pagination={{ pageSize: 5 }} 
-                                    locale={{ emptyText: <Empty description="No outstanding invoices billed to your account." /> }}
+                                    locale={{
+                                        emptyText: (
+                                            <Empty
+                                                description={
+                                                    invoiceViewFilter === 'ALL'
+                                                        ? 'No invoices billed to your account yet.'
+                                                        : 'No outstanding invoices billed to your account.'
+                                                }
+                                            />
+                                        )
+                                    }}
                                 />
                             </Card>
 

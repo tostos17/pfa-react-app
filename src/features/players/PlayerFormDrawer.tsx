@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Drawer, Form, Input, Select, InputNumber, DatePicker, Row, Col, Space, Upload, Spin, message, Button, Checkbox } from 'antd';
+import { Drawer, Form, Input, Select, InputNumber, DatePicker, Row, Col, Space, Upload, Spin, message, Button, Checkbox, Alert, Divider } from 'antd';
 import { SaveOutlined, PlusOutlined } from '@ant-design/icons';
 import type { UploadFile, UploadProps } from 'antd';
 import dayjs from 'dayjs';
 import { apiClient } from '../../config/axios';
 import { extractBackendError } from '../../config/errorExtractor';
 import { useCentre } from '../../context/CentreContext';
+import { ADJUSTMENT_TYPE_OPTIONS } from '../finance/invoiceAdjustmentApi';
 
 const { Option } = Select;
 const { TextArea } = Input;
@@ -34,6 +35,7 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
 
   const isHealthy = Form.useWatch('healthy', form);
   const discountedValue = Form.useWatch('discounted', form);
+  const initialTuitionMode = Form.useWatch('initialTuitionMode', form);
   const isEditMode = !!playerData;
 
   useEffect(() => {
@@ -73,9 +75,13 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
         }
       } else {
         form.resetFields();
-        if (selectedCentreId) {
-          form.setFieldsValue({ centreId: selectedCentreId });
-        }
+        form.setFieldsValue({
+          ...(selectedCentreId ? { centreId: selectedCentreId } : {}),
+          initialTuitionMode: 'NONE',
+          initialAdjustmentType: 'LATE_ENROLLMENT',
+          initialEffectiveDate: dayjs(),
+          initialRoundingIncrement: 500,
+        });
         setFileList([]);
       }
     }
@@ -165,6 +171,37 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
         formData.append('weightKg', String(values.weightKg || 0.0));
         formData.append('discounted', String(values.discounted === 'TRUE'));
         formData.append('percentDiscount', String(values.percentDiscount || 0.0));
+
+        if (isCrossCentre && values.initialTuitionMode && values.initialTuitionMode !== 'NONE') {
+          const initialAdjustmentPayload: Record<string, any> = {
+            calculationMode: values.initialTuitionMode,
+            type:
+              values.initialAdjustmentType ||
+              (values.initialTuitionMode === 'FULL_WAIVER'
+                ? 'FULL_WAIVER'
+                : values.initialTuitionMode === 'PRORATED'
+                  ? 'LATE_ENROLLMENT'
+                  : 'PARTIAL_WAIVER'),
+            reason: String(values.initialAdjustmentReason || '').trim(),
+          };
+
+          if (values.initialTuitionMode === 'TARGET_AMOUNT') {
+            initialAdjustmentPayload.targetAmount = Number(values.initialTargetAmount);
+          } else if (values.initialTuitionMode === 'FIXED_AMOUNT') {
+            initialAdjustmentPayload.amount = Number(values.initialFixedAmount);
+          } else if (values.initialTuitionMode === 'PERCENTAGE') {
+            initialAdjustmentPayload.percent = Number(values.initialPercentOff);
+          } else if (values.initialTuitionMode === 'FULL_WAIVER') {
+            initialAdjustmentPayload.waiveFull = true;
+          } else if (values.initialTuitionMode === 'PRORATED') {
+            initialAdjustmentPayload.effectiveDate = values.initialEffectiveDate
+              ? values.initialEffectiveDate.format('YYYY-MM-DD')
+              : dayjs().format('YYYY-MM-DD');
+            initialAdjustmentPayload.roundingIncrement = Number(values.initialRoundingIncrement ?? 500);
+          }
+
+          formData.append('initialTuitionAdjustment', JSON.stringify(initialAdjustmentPayload));
+        }
 
         if (fileList.length > 0 && fileList[0].originFileObj) {
           formData.append('passportPhoto', fileList[0].originFileObj);
@@ -410,10 +447,10 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
             <>
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.Item name="discounted" label="Is Player Discounted?" rules={[{ required: !isEditMode }]}>
+                  <Form.Item name="discounted" label="Standing Tuition Discount (All Future Terms)" rules={[{ required: !isEditMode }]}>
                     <Select>
-                      <Option value="TRUE">Yes, Apply Percentage Discount</Option>
-                      <Option value="FALSE">No, Full Tuition Fees</Option>
+                      <Option value="TRUE">Yes, Apply Recurring Percentage Discount</Option>
+                      <Option value="FALSE">No, Standard Centre Tuition</Option>
                     </Select>
                   </Form.Item>
                 </Col>
@@ -436,6 +473,131 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
                 <Form.Item name="applyToActiveTermInvoice" valuePropName="checked" style={{ marginTop: -8 }}>
                   <Checkbox>Also recalculate current active term&apos;s unsettled tuition invoice</Checkbox>
                 </Form.Item>
+              )}
+
+              {!isEditMode && isCrossCentre && (
+                <>
+                  <Divider style={{ margin: '8px 0 16px' }}>Current Term Tuition Adjustment (This Term Only)</Divider>
+                  <Form.Item
+                    name="initialTuitionMode"
+                    label="First-Term Fee Override (Optional)"
+                    initialValue="NONE"
+                  >
+                    <Select>
+                      <Option value="NONE">Standard Auto-Generated Tuition</Option>
+                      <Option value="PRORATED">Late Enrollment — Prorate by Remaining Term Days</Option>
+                      <Option value="TARGET_AMOUNT">Set Custom Payable Amount for This Term (₦)</Option>
+                      <Option value="FIXED_AMOUNT">Deduct Fixed Amount for This Term (₦)</Option>
+                      <Option value="PERCENTAGE">One-Off Percentage Off This Term (%)</Option>
+                      <Option value="FULL_WAIVER">Waive Current Term Tuition Completely (WAIVED)</Option>
+                    </Select>
+                  </Form.Item>
+
+                  {initialTuitionMode && initialTuitionMode !== 'NONE' && (
+                    <div style={{ padding: 12, background: '#fafafa', borderRadius: 8, marginBottom: 16, border: '1px solid #f0f0f0' }}>
+                      <Alert
+                        type="info"
+                        showIcon
+                        style={{ marginBottom: 12 }}
+                        message="Applies only to the current active term's auto-generated tuition invoice; future terms will bill normally."
+                      />
+                      <Row gutter={12}>
+                        <Col xs={24} sm={12}>
+                          <Form.Item
+                            name="initialAdjustmentType"
+                            label="Adjustment Category"
+                            rules={[{ required: true, message: 'Category is required.' }]}
+                          >
+                            <Select>
+                              {ADJUSTMENT_TYPE_OPTIONS.map((opt) => (
+                                <Option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </Option>
+                              ))}
+                            </Select>
+                          </Form.Item>
+                        </Col>
+
+                        {initialTuitionMode === 'TARGET_AMOUNT' && (
+                          <Col xs={24} sm={12}>
+                            <Form.Item
+                              name="initialTargetAmount"
+                              label="Payable Amount This Term (₦)"
+                              rules={[
+                                { required: true, message: 'Target amount is required.' },
+                                { type: 'number', min: 0, message: 'Must be 0 or greater.' }
+                              ]}
+                            >
+                              <InputNumber style={{ width: '100%' }} min={0} placeholder="e.g. 20000" />
+                            </Form.Item>
+                          </Col>
+                        )}
+
+                        {initialTuitionMode === 'FIXED_AMOUNT' && (
+                          <Col xs={24} sm={12}>
+                            <Form.Item
+                              name="initialFixedAmount"
+                              label="Amount to Deduct (₦)"
+                              rules={[
+                                { required: true, message: 'Deduction amount is required.' },
+                                { type: 'number', min: 0.01, message: 'Must be greater than 0.' }
+                              ]}
+                            >
+                              <InputNumber style={{ width: '100%' }} min={0.01} placeholder="e.g. 15000" />
+                            </Form.Item>
+                          </Col>
+                        )}
+
+                        {initialTuitionMode === 'PERCENTAGE' && (
+                          <Col xs={24} sm={12}>
+                            <Form.Item
+                              name="initialPercentOff"
+                              label="One-Off Percent Off (%)"
+                              rules={[
+                                { required: true, message: 'Percent is required.' },
+                                { type: 'number', min: 0.01, max: 100, message: 'Must be 0.01–100.' }
+                              ]}
+                            >
+                              <InputNumber style={{ width: '100%' }} min={0.01} max={100} placeholder="e.g. 40" suffix="%" />
+                            </Form.Item>
+                          </Col>
+                        )}
+
+                        {initialTuitionMode === 'PRORATED' && (
+                          <>
+                            <Col xs={24} sm={12}>
+                              <Form.Item name="initialEffectiveDate" label="Effective Start Date">
+                                <DatePicker style={{ width: '100%' }} allowClear={false} />
+                              </Form.Item>
+                            </Col>
+                            <Col xs={24} sm={12}>
+                              <Form.Item name="initialRoundingIncrement" label="Rounding Increment">
+                                <Select>
+                                  <Option value={500}>Nearest ₦500</Option>
+                                  <Option value={1000}>Nearest ₦1,000</Option>
+                                  <Option value={100}>Nearest ₦100</Option>
+                                  <Option value={0}>Exact</Option>
+                                </Select>
+                              </Form.Item>
+                            </Col>
+                          </>
+                        )}
+                      </Row>
+
+                      <Form.Item
+                        name="initialAdjustmentReason"
+                        label="Adjustment Reason"
+                        rules={[
+                          { required: true, message: 'Reason is required for audit trail.' },
+                          { min: 3, message: 'Enter at least 3 characters.' }
+                        ]}
+                        style={{ marginBottom: 0 }}
+                      >
+                        <Input placeholder="e.g. Late enrollment in week 6 of the term" />
+                      </Form.Item>
+                    </div>
+                  )}
+                </>
               )}
             </>
           )}
