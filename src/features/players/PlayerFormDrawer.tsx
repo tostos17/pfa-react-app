@@ -98,7 +98,7 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
           heightCm: Number(values.heightCm || 0.0),
           weightKg: Number(values.weightKg || 0.0),
           dominantFoot: String(values.dominantFoot || 'RIGHT').toUpperCase(),
-          position: String(values.position || 'STRIKER').toUpperCase(),
+          position: values.position ? String(values.position).toUpperCase() : null,
           preferredJerseyNumber: values.preferredJerseyNumber ? Number(values.preferredJerseyNumber) : null,
           biography: values.biography || ''
         };
@@ -363,8 +363,8 @@ export const PlayerFormDrawer: React.FC<PlayerFormDrawerProps> = ({ visible, onC
           {/* Biometrics & Position parameters are active across both layouts */}
           <Row gutter={16}>
             <Col xs={24} sm={12}>
-              <Form.Item name="position" label="Tactical Field Position" rules={[{ required: true, message: 'Position is required.' }]}>
-                <Select placeholder="Select Position">
+              <Form.Item name="position" label="Tactical Field Position">
+                <Select placeholder="Select Position" allowClear>
                   <Option value="STRIKER">Striker</Option>
                   <Option value="WINGER">Winger</Option>
                   <Option value="MIDFIELDER">Midfielder</Option>
