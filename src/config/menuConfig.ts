@@ -82,7 +82,8 @@ export const menuConfiguration: MenuItem[] = [
     children: [
       { key: '/settings/calendar', label: 'Academic Calendar', path: '/settings/calendar', roles: ['ROLE_ADMIN'] },
       { key: '/settings/centres', label: 'Academy Centres', path: '/settings/centres', roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'] },
-      { key: '/settings/analytics', label: 'Usage Analytics', path: '/settings/analytics', roles: ['ROLE_ADMIN', 'ROLE_DIRECTOR'] }
+      { key: '/settings/analytics', label: 'Usage Analytics', path: '/settings/analytics', roles: ['ROLE_ADMIN'] },
+      { key: '/settings/audit-logs', label: 'Audit Logs', path: '/settings/audit-logs', roles: ['ROLE_ADMIN'] }
     ]
   }
 ];

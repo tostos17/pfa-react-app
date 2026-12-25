@@ -18,6 +18,7 @@ import { InformationHubAdmin } from './features/admin/InformationHubAdmin';
 import { CarouselManager } from './features/admin/CarouselManager';
 import { TestimonialManager } from './features/admin/TestimonialManager';
 import { WebsiteAnalytics } from './features/admin/WebsiteAnalytics';
+import { AuditLogsPage } from './features/admin/AuditLogsPage';
 import { MatchManagement } from './features/match/MatchManagement';
 import { TrainingManagement } from './features/training/TrainingManagement';
 import { PlayerDashboard } from './features/portal/PlayerDashboard';
@@ -150,8 +151,17 @@ const router = createBrowserRouter([
                 element: <CentresManagement />,
               },
               {
-                path: '/settings/analytics',
-                element: <WebsiteAnalytics />,
+                element: <ProtectedRoute allowedRoles={['ROLE_ADMIN']} />,
+                children: [
+                  {
+                    path: '/settings/analytics',
+                    element: <WebsiteAnalytics />,
+                  },
+                  {
+                    path: '/settings/audit-logs',
+                    element: <AuditLogsPage />,
+                  },
+                ],
               },
               {
                 path: '/finance/ledger', 
