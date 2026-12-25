@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, Row, Col, Avatar, Typography, Tag, Tabs, Descriptions, Button, Skeleton, Space, message, Divider, Statistic, Table, Modal, Select, InputNumber, Checkbox, Alert } from 'antd';
-import { ArrowLeftOutlined, UserOutlined, PhoneOutlined, HeartOutlined, TrophyOutlined, CalendarOutlined, StarOutlined, BankOutlined, PercentageOutlined, FileProtectOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, UserOutlined, PhoneOutlined, HeartOutlined, TrophyOutlined, CalendarOutlined, StarOutlined, BankOutlined, PercentageOutlined, FileProtectOutlined, FileTextOutlined } from '@ant-design/icons';
 import { apiClient } from '../../config/axios';
 import { extractBackendError } from '../../config/errorExtractor';
 import { useCentre, getCentreTagColor } from '../../context/CentreContext';
@@ -77,6 +77,7 @@ export const PlayerProfileView: React.FC = () => {
     const [discountModalOpen, setDiscountModalOpen] = useState<boolean>(false);
     const [consentModalOpen, setConsentModalOpen] = useState<boolean>(false);
     const canDeletePhysical = hasAnyRole(getAuthUser()?.roles, ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ADMIN', 'DIRECTOR']);
+    const isAdmin = hasAnyRole(getAuthUser()?.roles, ['ROLE_ADMIN', 'ADMIN']);
     const [discountEnabled, setDiscountEnabled] = useState<boolean>(false);
     const [discountPercent, setDiscountPercent] = useState<number>(0);
     const [applyToActiveInvoice, setApplyToActiveInvoice] = useState<boolean>(true);
@@ -271,10 +272,19 @@ export const PlayerProfileView: React.FC = () => {
     return (
         <div className="player-profile-view-container">
             {/* Back Button Action Bar */}
-            <div className="action-bar">
+            <div className="action-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
                 <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/players/view')}>
                     Back to Roster List
                 </Button>
+                {isAdmin && (
+                    <Button
+                        type="primary"
+                        icon={<FileTextOutlined />}
+                        onClick={() => navigate(`/players/cv-builder/${player.id || player.playerId}`)}
+                    >
+                        Build / Print Football CV
+                    </Button>
+                )}
             </div>
 
             <Row gutter={[24, 24]}>

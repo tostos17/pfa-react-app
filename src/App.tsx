@@ -29,6 +29,8 @@ import { ConsentFormsPage } from './features/onboarding/ConsentFormsPage';
 import { CentresManagement } from './features/settings/CentresManagement';
 import { AssessmentManagement } from './features/assessments/AssessmentManagement';
 import { PhysicalDevelopmentManagement } from './features/physical/PhysicalDevelopmentManagement';
+import { PlayerCvDirectoryPage } from './features/players/cv/PlayerCvDirectoryPage';
+import { PlayerCvBuilderPage } from './features/players/cv/PlayerCvBuilderPage';
 import { TermlyRankingsPage } from './features/rankings/TermlyRankingsPage';
 
 const UnauthorizedView = () => (
@@ -153,6 +155,14 @@ const router = createBrowserRouter([
               {
                 element: <ProtectedRoute allowedRoles={['ROLE_ADMIN']} />,
                 children: [
+                  {
+                    path: '/players/cv-builder',
+                    element: <PlayerCvDirectoryPage />,
+                  },
+                  {
+                    path: '/players/cv-builder/:playerId',
+                    element: <PlayerCvBuilderPage />,
+                  },
                   {
                     path: '/settings/analytics',
                     element: <WebsiteAnalytics />,
