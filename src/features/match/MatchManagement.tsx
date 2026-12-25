@@ -11,6 +11,7 @@ import {
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { apiClient } from '../../config/axios';
+import { useCentre } from '../../context/CentreContext';
 import './MatchManagement.scss';
 
 const { Text, Title } = Typography;
@@ -102,6 +103,7 @@ const getLiveMatchTime = (match: any): string => {
 };
 
 export const MatchManagement: React.FC = () => {
+    const { centres } = useCentre();
     const [matches, setMatches] = useState<MatchResponseDTO[]>([]);
     const [players, setPlayers] = useState<Player[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
@@ -351,7 +353,8 @@ export const MatchManagement: React.FC = () => {
                 isHomeMatch: values.matchLocation === 'home',
                 isAwayMatch: values.matchLocation === 'away',
                 type: values.type,
-                categoryId: values.categoryId
+                categoryId: values.categoryId,
+                centreId: values.centreId ?? null
             };
             if (values.halfDuration !== undefined && values.halfDuration !== null && values.halfDuration !== '') {
                 payload.halfDuration = Number(values.halfDuration);
@@ -1007,11 +1010,20 @@ export const MatchManagement: React.FC = () => {
                                 <Input placeholder="e.g., Enyimba FC Academy" />
                             </Form.Item>
                         </Col>
-                        <Col span={24}>
+                        <Col xs={24} sm={12}>
                             <Form.Item name="categoryId" label="Academy Category/Age Group" rules={[{ required: true, message: 'Please select category' }]}>
                                 <Select placeholder="Select age group (e.g. Under 15)">
                                     {Array.isArray(categories) && categories.map(cat => (
                                         <Option key={cat.id} value={cat.id}>{cat.name}</Option>
+                                    ))}
+                                </Select>
+                            </Form.Item>
+                        </Col>
+                        <Col xs={24} sm={12}>
+                            <Form.Item name="centreId" label="Training Centre (Optional)">
+                                <Select allowClear placeholder="All Centres / Academy-Wide">
+                                    {Array.isArray(centres) && centres.map(c => (
+                                        <Option key={c.id} value={c.id}>{c.name}</Option>
                                     ))}
                                 </Select>
                             </Form.Item>

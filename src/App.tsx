@@ -20,6 +20,7 @@ import { TestimonialManager } from './features/admin/TestimonialManager';
 import { WebsiteAnalytics } from './features/admin/WebsiteAnalytics';
 import { AuditLogsPage } from './features/admin/AuditLogsPage';
 import { MatchManagement } from './features/match/MatchManagement';
+import { TeamPerformancePage } from './features/performance/TeamPerformancePage';
 import { TrainingManagement } from './features/training/TrainingManagement';
 import { PlayerDashboard } from './features/portal/PlayerDashboard';
 import { ParentDashboard } from './features/portal/ParentDashboard';
@@ -133,6 +134,10 @@ const router = createBrowserRouter([
                   {
                     path: '/dashboard/parents/consent-forms',
                     element: <ConsentFormsPage />,
+                  },
+                  {
+                    path: '/matches/performance',
+                    element: <TeamPerformancePage />,
                   },
                 ],
               },
